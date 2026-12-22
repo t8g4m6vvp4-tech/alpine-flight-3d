@@ -41,7 +41,7 @@ export class Mixer {
     this.volumeP = new Param(ac, this.volume.gain, 0); this.worldP = new Param(ac, this.world.gain, 0);
     this.engineP = new Param(ac, this.engine.gain, 1); this.ambientP = new Param(ac, this.ambient.gain, 1);
     this.off = ['volume', 'engineVolume', 'ambientVolume', 'muted'].map((k) => settings.onChange?.(k, () => this.applySettings()));
-    this.hidden = false; this.timer = 0;
+    this.hidden = false; this.timer = 0; this.probing = 0;
     this.applySettings();
     if (!this.offline) this._bindLifecycle();
   }
@@ -62,7 +62,7 @@ export class Mixer {
 
   _bindLifecycle() {
     this.unlock = this.unlock.bind(this);
-    this.onVis = () => { this.hidden = document.visibilityState === 'hidden'; this._sync(); };
+    this.onVis = () => { this.hidden = document.visibilityState === 'hidden'; this._sync(); this._probe(); };
     this.onHide = () => { this.hidden = true; this._sync(); };
     // Écouteurs permanents : après un appel ou Siri, iOS exige parfois un nouveau geste.
     for (const e of ['touchend', 'pointerdown', 'pointerup', 'click', 'keydown']) window.addEventListener(e, this.unlock, { capture: true, passive: true });
@@ -76,8 +76,23 @@ export class Mixer {
     if (run && st !== 'running') this.ac.resume().catch(() => {});
     else if (!run && st === 'running') this.ac.suspend().catch(() => {});
   }
+  /**
+   * iOS annonce parfois « running » au retour dans l'app alors que l'horloge audio est figée (WebKit 276016) :
+   * plus aucun son ne sort. On compare l'horloge à 400 ms d'écart ; figée, le contexte est suspendu puis relancé.
+   */
+  _probe() {
+    if (this.offline || this.probing || this.hidden || this.silent || this.ac.state !== 'running') return;
+    const t = this.ac.currentTime;
+    this.probing = setTimeout(() => {
+      this.probing = 0;
+      if (this.hidden || this.silent || this.ac.state !== 'running' || this.ac.currentTime !== t) return;
+      this.ac.suspend().catch(() => {});
+      this.probing = setTimeout(() => { this.probing = 0; if (!this.hidden && !this.silent) this.ac.resume().catch(() => {}); }, 300);
+    }, 400);
+  }
   /** À appeler dans un geste utilisateur (fait automatiquement au premier toucher). */
   unlock() {
+    this._probe();
     if (this.offline || this.ac.state === 'running' || this.hidden || this.silent) return Promise.resolve();
     if (!this.primed) {                                                   // un échantillon muet joué dans le geste : exigé par d'anciens iOS
       const s = this.ac.createBufferSource(); s.buffer = this.ac.createBuffer(1, 1, 22050); s.connect(this.ac.destination); s.start(); this.primed = true;
@@ -86,7 +101,7 @@ export class Mixer {
   }
   dispose() {
     for (const f of this.off) f?.();
-    clearTimeout(this.timer);
+    clearTimeout(this.timer); clearTimeout(this.probing);
     if (this.offline) return;
     for (const e of ['touchend', 'pointerdown', 'pointerup', 'click', 'keydown']) window.removeEventListener(e, this.unlock, { capture: true });
     document.removeEventListener('visibilitychange', this.onVis);

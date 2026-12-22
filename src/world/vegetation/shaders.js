@@ -16,12 +16,13 @@ uniform highp usampler2D uTrees;
 uniform highp vec4 uRange;      // début d'éclaircie, portée, fin du maillage détaillé, fin du simplifié
 uniform highp vec4 uVegWind;    // direction xz, temps, force
 uniform highp float uVegTime, uGold;
-vec3 tPos; float tH, tW, tTint, tYaw, tRank, tDist; int tSp;
+vec3 tPos; float tH, tW, tTint, tYaw, tRank, tDist, tLod; int tSp;
 bool loadTree(int i, float birth, vec3 eye){
   uvec4 t = texelFetch(uTrees, ivec2(i % ${TEX_W}, i / ${TEX_W}), 0); if (t.w == 0xffffffffu) return false;
   tPos = uintBitsToFloat(t.xyz); tSp = int(t.w & 7u); tH = float((t.w >> 3) & 255u) * ${H_UNIT}; tTint = float((t.w >> 11) & 127u) / 127.0;
   float y = float((t.w >> 18) & 63u); tYaw = y * 0.0981748; tRank = float(t.w >> 24) / 256.0; tW = 0.86 + 0.3 * fract(y * 0.618);
   tDist = distance(tPos + vec3(0.0, tH * 0.5, 0.0), eye);
+  tLod = tDist * (0.965 + 0.07 * fract(tRank * 61.0));                                 // relais d'un sujet à la fois : pas d'anneau visible
   float k = min(1.0, uRange.x / tDist); k = max(k * k, 0.0625); float s = clamp((k * ${f(THIN)} - tRank) / (0.15 * k), 0.0, 1.0), far = uRange.y * (0.8 + 0.2 * fract(tRank * 97.0));
   s *= clamp((uVegTime - birth) * 1.6, 0.0, 1.0) * (1.0 - smoothstep(far * 0.8, far, tDist)); if (tSp >= 5) s *= 1.0 - smoothstep(380.0, 700.0, tDist);
   if (s <= 0.0) return false;
@@ -72,7 +73,7 @@ const LEAF_LIGHT = /* glsl */`
 { vec3 V = normalize(cameraPosition - vWPos); float back = pow(clamp(dot(-V, uSunDir), 0.0, 1.0), 4.0), wrap = clamp(0.35 - 0.65 * dot(wNor, uSunDir), 0.0, 1.0);
   reflectedLight.directDiffuse *= mix(0.55, 1.0, leafAO);
   reflectedLight.directDiffuse += leafy * diffuseColor.rgb * vec3(1.15, 1.1, 0.65) * uSunColor * sunVisibility(vWPos) * (0.035 + 0.3 * back) * wrap * leafAO;
-  reflectedLight.indirectDiffuse *= mix(0.3, 1.0, leafAO); }
+  reflectedLight.indirectDiffuse *= mix(0.42, 1.0, leafAO); }
 `;
 
 function lambert(name, uniforms, vertex, map, normal) {
@@ -100,7 +101,7 @@ export function meshMaterial(level, uniforms) {
       float ph = tPos.x * 0.05 + tPos.z * 0.043, sway = sin(uVegWind.z * 1.3 + ph) * 0.6 + sin(uVegWind.z * 2.9 + ph * 2.3) * 0.25 + 0.5; p.xz += uVegWind.xy * sway * flex * flex * tH * 0.011;
       p.y += sin(uVegWind.z * 4.7 + ph * 7.0 + p.x * 1.7 + p.z * 1.3) * flex * uVegWind.w * 0.02;
       vWorld = tPos + p; vNor = n; vTint = tintOf();
-      vec2 b = vec2(uRange.z, uRange.w); float a0 = smoothstep(b.x * 0.85, b.x * 1.1, tDist), a1 = smoothstep(b.y * 0.85, b.y * 1.1, tDist);
+      vec2 b = vec2(uRange.z, uRange.w); float a0 = smoothstep(b.x * 0.94, b.x * 1.05, tLod), a1 = smoothstep(b.y * 0.94, b.y * 1.05, tLod);
       if (tSp >= 5) a0 = 1.0;
       vLeaf = vec4(uv, ao, ${level ? '(a1 > 0.0 ? 2.0 + a1 : a0)' : 'a0'}); ${level ? 'if (a0 <= 0.0 || a1 >= 1.0) gone = true;' : 'if (a0 >= 1.0) gone = true;'}
     }` });
@@ -114,7 +115,7 @@ export function impostorMaterial(uniforms) {
   const vertex = VERT_COMMON({ pars: `attribute vec2 aChunk; varying highp vec3 vAtmosPos, vWPos, vTint, vNor; varying highp vec4 vLeaf;\n${TREE}${BILLBOARD}`, main: /* glsl */`
     int id = int(position.x); bool gone = !loadTree(int(aChunk.x) + id / 4, aChunk.y, cameraPosition); vec3 vWorld = vec3(0.0); vNor = vec3(0.0, 1.0, 0.0);
     if (!gone) {
-      float a1 = smoothstep(uRange.w * 0.85, uRange.w * 1.1, tDist); if (a1 <= 0.0) gone = true;
+      float a1 = smoothstep(uRange.w * 0.94, uRange.w * 1.05, tLod); if (a1 <= 0.0) gone = true;
       vec3 T = cameraPosition - (tPos + vec3(0.0, 0.5 * tH, 0.0)); vec3 right = normalize(vec3(T.z, 0.0, -T.x) + vec3(1e-4, 0.0, 0.0)), up = normalize(cross(T, right)); if (up.y < 0.0) up = -up;
       if (T.y < 0.0) up = vec3(0.0, 1.0, 0.0);
       vec2 c = vec2(float(id & 1), float((id >> 1) & 1)) * 2.0 - 1.0; vWorld = billboard(c, T, up, right); vNor = bRight; vTint = tintOf(); vLeaf = vec4(bUV, tSp == 6 ? 0.0 : 1.0, a1);

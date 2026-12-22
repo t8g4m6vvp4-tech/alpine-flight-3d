@@ -215,11 +215,12 @@ export class Lifecycle {
     }, 5000);
   }
 
-  _recover() {
+  async _recover() {
     clearTimeout(this._lostTimer);
     if (this._gl().isContextLost()) { this._watchContextLoss(); return; }
     try {
       this.ctx.bus.emit('context:restored');
+      await this.ctx.systems.terrain?.painting;        // sinon le relief reparaît noir pendant quelques images
       this.game.resize();
       this.game.render();
       if (this._gl().isContextLost()) throw new Error('contexte perdu de nouveau');

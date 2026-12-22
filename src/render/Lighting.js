@@ -58,9 +58,20 @@ export class Lighting {
     const l = this.sun, s = l.shadow;
     this.ctx.renderer.shadowMap.enabled = true; // constant : évite de recompiler tous les matériaux
     l.castShadow = !!q.shadows;
-    if (s.mapSize.x !== q.shadowMapSize) { s.mapSize.set(q.shadowMapSize, q.shadowMapSize); s.map?.dispose(); s.map = null; }
+    if (!q.shadows) this._freeShadow();
+    else if (s.mapSize.x !== q.shadowMapSize || !s.map) { this._freeShadow(); s.mapSize.set(q.shadowMapSize, q.shadowMapSize); s.map = this._shadowTarget(q.shadowMapSize); }
     s.radius = 1.25; s.bias = 0; s.normalBias = 0;
     this._radius = 0;
+  }
+
+  _freeShadow() { const s = this.sun.shadow; s.map?.depthTexture?.dispose(); s.map?.dispose(); s.map = null; }
+  /** Cible d'ombre : celle de three porte une couleur RGBA8 inutile (16,8 Mo en 2048²) ; un canal suffit. */
+  _shadowTarget(n) {
+    const t = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+    const d = t.depthTexture = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.name = 'soleil.shadowMap'; d.format = THREE.DepthFormat;
+    const rev = this.ctx.renderer.capabilities.reversedDepthBuffer, c = this.sun.shadow.camera;
+    d.compareFunction = rev ? THREE.GreaterEqualCompare : THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
+    c._reversedDepth = rev; c.updateProjectionMatrix(); return t;       // three ne le fait qu'en créant lui-même la carte
   }
 
   reset() { this._time = null; this.mistBase = null; }
@@ -113,7 +124,7 @@ export class Lighting {
     this._fog(env, fogD, falloff, thick, o, base, night);
 
     atmos.uWetness.value = env.wetness || 0; atmos.uNight.value = night;
-    this.relief.update(dt, L);
+    this.relief.update(dt, L, 1.2, ctx.slots);
     atmos.uTerrainShadowInfo.value.z = this.relief.mix;
     this._shadow(L);
     this._environment(env, L, jump);
@@ -135,7 +146,7 @@ export class Lighting {
     su.uSkySunDir.value.copy(env.sunDir);
     const h = Math.hypot(env.sunDir.x, env.sunDir.z) || 1; su.uSkySunAz.value.set(env.sunDir.x / h, env.sunDir.z / h);
     const changed = Math.abs(k.sun - sy) > 2.5e-4 || Math.abs(k.alt - altKm) > 0.04 || Math.abs(k.o - o) > 0.004 || Math.abs(k.dim - dim) > 0.004 || Math.abs(k.night - night) > 0.004;
-    if (!changed && !jump) return;
+    if (!jump && (!changed || (this.ctx.slots && !this.ctx.slots.claim('ciel')))) return;
     k.sun = sy; k.alt = altKm; k.o = o; k.dim = dim; k.night = night;
     const tex = su.uSkyLUT.value;
     sky.compose({ altKm, overcast: o, dim, night, moon: moonUp, sinElev: sy }, tex.image.data);
@@ -149,8 +160,8 @@ export class Lighting {
     const f = (env.lightning || 0) * (0.35 + 0.65 * storm) * lerp(1, 0.16, night);
     atmos.uFlash.value.setRGB(0.42 * f, 0.5 * f, 0.72 * f);
     // versants opposés éclairés : un peu de lumière chaude revient dans les ombres
-    const b = 0.075 * (0.25 + 0.75 * y), m = 0.12 * lum(A), a = 1.2 + 1.3 * smooth(9, 0, elev) * (1 - 0.35 * night) + 3.6 * smooth(1, -3.5, elev) * (1 - night);
-    const sky = env.ambientSky.setRGB(A[0] * a + m + I.r * b + 1.5 * f, A[1] * a + m + I.g * b + 1.8 * f, A[2] * a * 0.91 + m + I.b * b + 2.4 * f);
+    const b = 0.105 * (0.25 + 0.75 * y), m = 0.24 * lum(A), a = 1.2 + 1.3 * smooth(9, 0, elev) * (1 - 0.35 * night) + 3.6 * smooth(1, -3.5, elev) * (1 - night);
+    const sky = env.ambientSky.setRGB(A[0] * a + m + I.r * b + 1.5 * f, A[1] * a + m + I.g * b + 1.8 * f, A[2] * a * 0.86 + m + I.b * b + 2.4 * f);
     env.ambientGround.setRGB(0.17 * (sky.r + I.r * y) , 0.165 * (sky.g + I.g * y), 0.125 * (sky.b + I.b * y));
     atmos.uAmbSky.value.copy(sky); atmos.uAmbGround.value.copy(env.ambientGround);
     this.hemi.color.copy(sky); this.hemi.groundColor.copy(env.ambientGround); this.hemi.intensity = 1;
@@ -176,10 +187,10 @@ export class Lighting {
   _shadow(L) {
     const { ctx, sun } = this, a = ctx.aircraft, cam = ctx.camera, q = ctx.quality;
     if (a && !q.shadows) this._analytic(a, L); else atmos.uPlaneShadowSize.value.z = 0;
-    const s = sun.shadow, focus = _c.copy(a ? a.render.position : cam.position);
+    const show = a ? null : ctx.cam?.stage?.visual, s = sun.shadow, focus = _c.copy(a ? a.render.position : show ? show.group.position : cam.position); // show : avion exposé au menu
     const agl = a ? Math.max(0, a.state.agl || 0) : 200, span = a?.spec.wingSpan || 12;
     // Près du sol : carte serrée et nette. En altitude : portée maximale. Très haut : l'avion seul.
-    const want = !a ? q.shadowDistance : agl > 900 ? span * 1.6 : Math.min(q.shadowDistance, Math.max(q.shadowDistance * 0.12, 65) + agl * 2.2);
+    const want = show ? 55 : !a ? q.shadowDistance : agl > 900 ? span * 1.6 : Math.min(q.shadowDistance, Math.max(q.shadowDistance * 0.12, 65) + agl * 2.2);
     if (!this._radius || want > this._radius * 1.18 || want < this._radius * 0.8) this._radius = want;
     const R = this._radius;
     if (a && R > span * 3) { // décale la zone vers ce que voit la caméra, en gardant l'avion dedans
@@ -222,13 +233,14 @@ export class Lighting {
     g.setRGB((A[0] + I.r * y) * 0.042, (A[1] + I.g * y) * 0.05, (A[2] + I.b * y) * 0.03);
     if (jump && this.envMap.rt) { this.envMap.renderAll(); }
     else if (Math.abs(k.y - L.y) > 0.012 || Math.abs(l - k.l) > 0.04 * k.l + 1e-3) this.envMap.request();
-    else { this.envMap.step(); return; }
-    k.y = L.y; k.l = l; this.envMap.step();
+    else { this._envStep(); return; }
+    k.y = L.y; k.l = l; this._envStep();
   }
+  _envStep() { const e = this.envMap; if (e.pending && (!this.ctx.slots || this.ctx.slots.claim('reflets'))) e.step(); }
 
   dispose() {
     this._off?.forEach((f) => f());
     this.ctx.canvas.removeEventListener('webglcontextrestored', this._restored);
-    this.sun.shadow.map?.dispose(); this.envMap?.rt?.dispose(); this.relief?.tex.dispose();
+    this._freeShadow(); this.envMap?.rt?.dispose(); this.relief?.tex.dispose();
   }
 }

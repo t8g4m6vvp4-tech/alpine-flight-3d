@@ -36,7 +36,7 @@ uniform highp usampler2D uRoadCells;
 uniform highp sampler2DArray uLayerColor, uLayerNormal;
 uniform highp vec4 uMapInfo, uOuterInfo;
 uniform highp float uSnowLine, uTreeLine, uNearDist;
-vec3 gN; float gAO, gWetK, gSnow, gDist; vec2 gDx, gDy, gDyV;   // résultats et contexte du fragment
+vec3 gN; float gFace, gAO, gWetK, gSnow, gDist; vec2 gDx, gDy, gDyV;   // résultats et contexte du fragment
 float sat(float v){ return clamp(v, 0.0, 1.0); }
 float hash12(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 layerCol(int l, vec2 uv, vec2 dx, vec2 dy){ vec3 c = textureGrad(uLayerColor, vec3(uv, float(l)), dx, dy).rgb; return c * c; }
@@ -58,6 +58,7 @@ vec2 strata(float warp, float dip){
   float y = vTerrainPos.y + warp + dot(vTerrainPos.xz, vec2(0.11, -0.07)) * dip, f = max(abs(gDyV.x), abs(gDyV.y)) * 1.4;
   vec3 k = 1.0 - smoothstep(vec3(0.3), vec3(0.8), f / vec3(148.0, 37.0, 7.3)); vec2 a = bed(y / 148.0), b = vec2(0.5, 0.0), c = b;
   if (k.y > 0.0) b = bed(y / 37.0 + 7.0); if (k.z > 0.0) c = bed(y / 7.3 + 3.0);
+  k *= vec3(1.0 - 0.6 * smoothstep(1500.0, 7000.0, gDist), 1.0 - 0.85 * smoothstep(700.0, 4000.0, gDist), 1.0); // au loin, des lits réguliers feraient des rayures
   return vec2((a.x - 0.5) * 0.45 * k.x + (b.x - 0.5) * 0.28 * k.y + (c.x - 0.5) * 0.3 * k.z, -(a.y * 0.3 * k.x + b.y * 0.22 * k.y + c.y * 0.28 * k.z));
 }
 void rockGrain(vec2 uv, vec2 dx, vec2 dy, float s, float w, inout vec2 n, inout vec3 c, inout float ao){
@@ -80,8 +81,8 @@ vec3 rockColor(vec3 N, float lith, float vary, float gate, vec2 st, inout vec3 b
   if (w.z > 0.0) { c = vec3(1.0); rockSide(p.xy, vec2(gDx.x, gDyV.x), vec2(gDy.x, gDyV.y), a, b, n, q, c, ao); g += w.z * c; h += w.z * q; bent += w.z * vec3(n.x, n.y, 0.0); }
   if (w.y > 0.0) { c = vec3(1.0); rockSide(p.xz, gDx, gDy, a, b, n, q, c, ao); g += w.y * c; h += w.y * q; bent += w.y * vec3(n.x, 0.0, n.y); }
   float side = 1.0 - w.y, bedK = mix(0.14, 1.0, lith) * side * gate; bent.y += st.y * 0.55 * bedK; ao *= 1.0 - 0.3 * bedK * sat(-st.y);
-  float tone = sat(0.5 + 1.5 * (h - 0.42) + 0.95 * st.x * bedK + 0.35 * vary);
-  vec3 lime = mix(vec3(0.15, 0.143, 0.133), vec3(0.42, 0.4, 0.365), tone), gran = mix(vec3(0.072, 0.071, 0.072), vec3(0.265, 0.25, 0.235), tone);
+  float tone = sat(0.52 + 1.2 * (h - 0.42) + 0.95 * st.x * bedK + 0.35 * vary);
+  vec3 lime = mix(vec3(0.19, 0.182, 0.17), vec3(0.42, 0.4, 0.365), tone), gran = mix(vec3(0.112, 0.109, 0.107), vec3(0.265, 0.25, 0.235), tone);
   c = mix(gran, lime, lith); c = mix(c, c * vec3(1.25, 0.95, 0.68), 0.55 * smoothstep(0.12, 0.5, vary + 0.6 * st.x)); // oxydes
   c *= 1.0 - 0.32 * side * smoothstep(0.1, 0.42, -vary) * smoothstep(0.55, 0.25, h);                                // coulures noires
   return c * g;
@@ -126,7 +127,7 @@ vec3 terrainAlbedo(){
   vec4 d1 = texture2D(uDetailNormal, p * 0.25 / 256.0 + 0.5 / 256.0), d2 = textureGrad(uDetailNormal, (detailUV2(p) + 0.5) / 256.0, vec2(gDx.x * 0.8 - gDx.y * 0.6, gDx.x * 0.6 + gDx.y * 0.8) / 4428.8, vec2(gDy.x * 0.8 - gDy.y * 0.6, gDy.x * 0.6 + gDy.y * 0.8) / 4428.8);
   float big = texture2D(uDetailNormal, p.yx * 0.0000431 + 0.21).a;
   if (edge < 1.0) {
-    vec4 o = texture2D(uOuterNormal, (p + uOuterInfo.x) * uOuterInfo.w + 0.5 / uOuterInfo.z); vec2 q = o.xy * 2.0 - 1.0; float s = length(q), y = wp.y + (d2.b - 0.5) * 500.0 + (big - 0.5) * 300.0;
+    vec4 o = textureGrad(uOuterNormal, (p + uOuterInfo.x) * uOuterInfo.w + 0.5 / uOuterInfo.z, gDx * uOuterInfo.w, gDy * uOuterInfo.w); vec2 q = o.xy * 2.0 - 1.0; float s = length(q), y = wp.y + (d2.b - 0.5) * 500.0 + (big - 0.5) * 300.0;
     vec4 so; so.g = smoothstep(uSnowLine - 100.0, uSnowLine + 350.0, y - q.y * 250.0) * (1.0 - smoothstep(0.72, 0.9, s)); so.b = max(smoothstep(0.6, 0.76, s), smoothstep(2100.0, 2600.0, y) * smoothstep(0.25, 0.55, s));
     so.r = (1.0 - smoothstep(uTreeLine - 150.0, uTreeLine + 100.0, y)) * (1.0 - so.b) * smoothstep(0.08, 0.22, s + (d2.b - 0.5) * 0.3); so.a = (1.0 - smoothstep(0.06, 0.16, s)) * (1.0 - smoothstep(700.0, 1000.0, y));
     nm = mix(vec4(o.xyz, ${(0.55).toFixed(2)}), nm, edge); sp = mix(so, sp, edge); s2 = mix(vec4(0.0, 0.0, 0.0, 1.0 - 0.35 * s), s2, edge);
@@ -136,18 +137,19 @@ vec3 terrainAlbedo(){
   vec2 g1 = (d1.xy * 255.0 - 128.0) / 200.0, g2 = (d2.xy * 255.0 - 128.0) / 200.0 * ${(DETAIL_AMP2 / DETAIL_AMP1 * DETAIL_CELL / 17.3).toFixed(4)}; float gf = 1.0 - smoothstep(3500.0, 9000.0, gDist);
   // le micro-relief projeté d'en haut s'étire en cannelures sur les parois : il s'y efface au profit de la texture latérale
   float lay = smoothstep(0.35, 0.78, by); g1 *= 0.25 + 0.75 * lay; g2 *= 0.45 + 0.55 * lay; sl += nm.a * (g1 * gf + vec2(g2.x * 0.8 + g2.y * 0.6, -g2.x * 0.6 + g2.y * 0.8)); vec3 N = normalize(vec3(sl.x, 1.0, sl.y));
-  float fine = (d1.b - 0.5) * (0.35 + 0.65 * lay), mid = (d2.b - 0.5) * (0.5 + 0.5 * lay), conv = nm.b - 0.5; gAO = mix(0.44, 1.0, s2.a) * (1.0 + 0.5 * nm.a * (fine * gf + mid)) * clamp(1.0 + 0.9 * conv, 0.6, 1.12);
+  float fine = (d1.b - 0.5) * (0.35 + 0.65 * lay), mid = (d2.b - 0.5) * (0.5 + 0.5 * lay), conv = nm.b - 0.5; gAO = mix(0.56, 1.0, s2.a) * (1.0 + 0.5 * nm.a * (fine * gf + mid)) * clamp(1.0 + 0.9 * conv, 0.6, 1.12);
   vec2 bump = vec2(0.0); vec3 bent = vec3(0.0); float ao = 1.0;
   vec4 crown = vec4(0.5, 0.5, 0.45, 1.0); float cf = sp.r > 0.02 ? 1.0 - smoothstep(4500.0, 12000.0, gDist) : 0.0; vec2 cq = p / 104.0;
   if (cf > 0.0) crown = mix(crown, textureGrad(uLayerNormal, vec3(cq, ${LAYER.canopy}.0), gDx / 104.0, gDy / 104.0), cf);
   float forest = sat((sp.r - 0.5 + 0.55 * fine + 0.3 * mid + 0.75 * (crown.z - 0.45)) * 5.0 + 0.5) * smoothstep(0.02, 0.12, sp.r), rock = sat((sp.b - 0.46 + 0.3 * fine + 0.25 * mid + (0.8 - N.y) * 0.6) * 5.5 + 0.5) * step(0.02, sp.b), high = smoothstep(uTreeLine, uTreeLine + 450.0, wp.y + 260.0 * mid + 90.0 * fine);
   // au-dessus des alpages, l'herbe cède aux pierriers ; langues d'éboulis au pied des parois
   float scree = sat((max(s2.g, high * (0.5 + 0.35 * smoothstep(0.93, 0.8, by)) * step(0.1, edge + 0.2)) - 0.45 + 0.45 * mid + 0.25 * fine) * 4.0 + 0.5) * step(0.02, s2.g + high);
-  float lith = smoothstep(0.42, 0.56, big + 0.12 * mid); vec2 st = rock > 0.02 ? strata(120.0 * mid + 60.0 * (d2.a - 0.5) + 9.0 * fine * gf, lith) : vec2(0.0);
+  float lith = smoothstep(0.42, 0.56, big + 0.12 * mid); vec2 st = rock > 0.02 ? strata(210.0 * mid + 90.0 * (d2.a - 0.5) + 900.0 * (big - 0.5) + 9.0 * fine * gf, lith) : vec2(0.0);
   // neige : masque du monde, complété par la limite des neiges (versants nord et couloirs favorisés, parois raides à nu)
   float cap = smoothstep(uSnowLine - 60.0, uSnowLine + 440.0, wp.y - 430.0 * b.y - 800.0 * conv + 200.0 * mid + 80.0 * fine * gf);
-  float hold = smoothstep(0.46 - 0.12 * cap, 0.68 - 0.1 * cap, N.y + 0.1 * fine * gf + 0.05 * st.y * rock);
-  float snow = max(sat((sp.g - 0.44 + 0.3 * fine + 0.2 * mid + 0.6 * (N.y - 0.76) - 0.5 * conv + 0.12 * st.y) * 5.0 + 0.5) * smoothstep(0.03, 0.15, sp.g), sat((cap * hold - 0.42 + 0.3 * fine * gf + 0.16 * mid) * 6.0 + 0.5) * step(0.01, cap * hold)); float shore = s2.b * (1.0 - snow);
+  float hold = smoothstep(0.46 - 0.12 * cap, 0.68 - 0.1 * cap, N.y + 0.1 * fine * gf); // pas de strates ici : la lisière de neige se découperait en peigne
+  float snow = max(sat((sp.g - 0.44 + 0.3 * fine + 0.2 * mid + 0.6 * (N.y - 0.76) - 0.5 * conv) * 5.0 + 0.5) * smoothstep(0.03, 0.15, sp.g), sat((cap * hold - 0.42 + 0.3 * fine * gf + 0.16 * mid) * 6.0 + 0.5) * step(0.01, cap * hold)); float crisp = 1.0 + 2.6 * (1.0 - smoothstep(500.0, 3000.0, gDist)); snow = sat((snow - 0.5) * crisp + 0.5); rock = sat((rock - 0.5) * (0.5 + 0.5 * crisp) + 0.5); // lisières franches de près
+  float shore = smoothstep(0.44, 0.7, s2.b + 0.35 * fine * gf + 0.4 * mid - 0.75 * sat(0.92 - by)) * (1.0 - snow);
   forest *= 1.0 - rock; float open = 1.0 - snow;
   // herbe : verte en vallée, rase et dorée en alpage
   vec3 col = vec3(0.0); float left = open, w = open * (1.0 - rock) * (1.0 - max(forest, max(scree, shore)));
@@ -171,8 +173,8 @@ vec3 terrainAlbedo(){
   float town = s2.r * open; if (town > 0.02) { vec3 u = mix(vec3(0.15, 0.143, 0.128), vec3(0.09, 0.122, 0.048), smoothstep(-0.2, 0.06, fine + 0.6 * (d1.a - 0.5))); col = mix(col, u * (1.0 + 0.4 * fine), town * 0.6); }
   vec2 bs = vec2(0.0); if (gDist < 9000.0 && edge > 0.0) roads(col, bump, ao, snow);
   col = col * (1.0 - snow) / max(open, 0.02) * step(0.02, open) * 1.0; 
-  if (snow > 0.01) { vec3 s = layerTop(${LAYER.snow}, ${v3(LAYER_MEAN[LAYER.snow])}, 1.0 / 17.0, 1.0 / 150.0, 0.4 * snow, bs, ao); bump = mix(bump, bs, snow); bent *= 1.0 - 0.8 * snow; col += s * snow * (0.96 + 0.08 * fine); }
-  gN = normalize(vec3(N.x / N.y + bump.x, 1.0, N.z / N.y + bump.y)); gN = normalize(gN + bent * rock * open); gAO *= ao; gSnow = snow; gWetK = uWetness * (1.0 - snow);
+  if (snow > 0.01) { vec3 s = layerTop(${LAYER.snow}, ${v3(LAYER_MEAN[LAYER.snow])}, 1.0 / 17.0, 1.0 / 150.0, 0.24 * snow, bs, ao); s = mix(${v3(LAYER_MEAN[LAYER.snow])}, s, 0.25); bump = mix(bump, bs, snow); bent *= 1.0 - 0.8 * snow; col += s * snow * (0.96 + 0.08 * fine); }
+  gN = normalize(vec3(N.x / N.y + bump.x, 1.0, N.z / N.y + bump.y)); gN = normalize(gN + 0.8 * bent * rock * open); gAO = max(gAO * ao, 0.4); gSnow = snow; gFace = dot(vec3(b.x, by, b.y), uSunDir); gWetK = uWetness * (1.0 - snow);
   return col * (1.0 - 0.34 * gWetK);
 }
 `;
@@ -192,7 +194,7 @@ export function createTerrainMaterial(uniforms) {
       .replace('#include <map_fragment>', 'diffuseColor.rgb = terrainAlbedo();')
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(mat3(viewMatrix) * gN); vec3 nonPerturbedNormal = normal;')
       .replace('#include <aomap_fragment>', /* glsl */`
-        reflectedLight.indirectDiffuse *= sat(gAO); reflectedLight.directDiffuse *= mix(1.0, sat(gAO * 1.35), 0.5);
+        reflectedLight.indirectDiffuse *= sat(gAO); reflectedLight.directDiffuse *= mix(1.0, sat(gAO * 1.35), 0.5) * smoothstep(-0.04, 0.32, gFace); // paroi dos au soleil : le relief des textures n'y accroche pas de lumière
         { vec3 V = normalize(cameraPosition - vTerrainPos);
           if (gSnow > 0.05) { // neige : diffusion interne bleutée dans l'ombre, éclats de près
             float back = pow(sat(dot(-V, uSunDir)), 3.0); reflectedLight.indirectDiffuse += gSnow * diffuseColor.rgb * (uAmbSky * vec3(0.02, 0.045, 0.085) + uSunColor * 0.012 * back);

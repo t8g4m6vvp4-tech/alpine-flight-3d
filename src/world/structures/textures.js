@@ -100,8 +100,9 @@ const PAINT = {
   },
 };
 
-export async function createTextureArray(renderer, size, anisotropy, onProgress = () => {}) {
-  const n = size, data = new Uint8Array(n * n * 4 * LAYERS), p = new Pad(n);
+/** Pixels des couches, peints par tranches. */
+export async function paintLayers(n, onProgress = () => {}) {
+  const data = new Uint8Array(n * n * 4 * LAYERS), p = new Pad(n);
   p.N = { fine: tileNoise(n, 7, [[n / 4, 1], [n / 8, 0.6]]), mid: tileNoise(n, 9, [[4, 1], [9, 0.8], [23, 0.5], [51, 0.3]]), streak: tileNoise(n, 11, [[6, 1, 128], [16, 0.6, 64]]), streakV: tileNoise(n, 13, [[24, 1, 2], [48, 0.5, 4]]) };
   let t = performance.now();
   for (let l = 0; l < LAYERS; l++) {
@@ -109,6 +110,11 @@ export async function createTextureArray(renderer, size, anisotropy, onProgress 
     for (let y = 0; y < n; y++) { const d = o + (n - 1 - y) * n * 4; data.set(a.subarray(y * n * 4, (y + 1) * n * 4), d); for (let x = 0; x < n; x++) data[d + x * 4 + 3] = m[(y * n + x) * 4]; }
     if (performance.now() - t > 24) { onProgress(l / LAYERS); await new Promise((r) => setTimeout(r, 0)); t = performance.now(); }
   }
+  return data;
+}
+
+export async function createTextureArray(renderer, size, anisotropy, onProgress = () => {}) {
+  const n = size, data = await paintLayers(n, onProgress);
   const tex = new THREE.DataArrayTexture(data, n, n, LAYERS);
   tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true; tex.anisotropy = Math.min(anisotropy, renderer.capabilities.getMaxAnisotropy()); tex.needsUpdate = true; tex.name = 'structures';

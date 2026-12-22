@@ -6,7 +6,7 @@ export const SIZE = {
   throttle: { w: 56, h: 232 },
   rudder: { w: 156, h: 50 },
   stick: { w: 148, h: 148 },
-  brake: { w: 48, h: 48 }, flaps: { w: 48, h: 48 }, gear: { w: 48, h: 48 }, airbrake: { w: 48, h: 48 },
+  brake: { w: 48, h: 48 }, flaps: { w: 48, h: 48 }, gear: { w: 48, h: 48 }, airbrake: { w: 48, h: 48 }, smoke: { w: 48, h: 48 },
   pause: { w: 40, h: 40, util: true }, camera: { w: 40, h: 40, util: true }, hud: { w: 40, h: 40, util: true },
   engine: { w: 40, h: 40, util: true }, reset: { w: 40, h: 40, util: true }, recenter: { w: 40, h: 40, util: true },
 };
@@ -39,6 +39,7 @@ export function computeLayout({ w, h, insets, scale = 1, leftHanded = false, cus
   put('flaps', rx + 78 * k, by, k);
   put('gear', rx + 132 * k, by, k);
   put('airbrake', rx + 24 * k, by - 54 * k, k);
+  put('smoke', rx + 78 * k, by - 54 * k, k);
   put('stick', w - R - 100 * k, bottom + 6 - 98 * k, k);
 
   const step = 46 * ku, ux = w - insets.r - 8 - 20 * ku, uy = insets.t + 8 + 20 * ku;

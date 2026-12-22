@@ -87,11 +87,11 @@ export class Forest {
     return J.n - start;
   }
   /** Remplit tout le voisinage d'un coup (chargement, apparition) ; rend le nombre de nœuds traités. */
-  async prefill(x, z, onProgress, pause) {
+  async prefill(x, z, onProgress, pause, limit = Infinity) {
     let n = 0; const t0 = performance.now(); let slept = 0;
     this.bulk = true;
     for (;;) {
-      const left = this.generate(x, z, 0, 0, 60000); n += 60000 - left; this.nDirty = 0; this.allDirty = true; if (left > 0) break;
+      const left = this.generate(x, z, 0, 0, 60000); n += 60000 - left; this.nDirty = 0; this.allDirty = true; if (left > 0 || n >= limit) break;
       onProgress?.(Math.min(0.95, n / 9e5)); if (pause) { const a = performance.now(); await pause(); slept += performance.now() - a; }
     }
     this.bulk = false; const ms = performance.now() - t0 - slept; if (n > 20000) this.cost = Math.min(0.01, Math.max(0.0001, ms / n));
@@ -100,7 +100,7 @@ export class Forest {
   }
 
   /** Listes d'affichage de l'image. planes : 6 plans (Float32Array 24), shadow : portée des ombres portées. */
-  collect(x, y, z, planes, shadow) {
+  collect(x, y, z, planes, shadow, reach = this.distance) {
     this.nChunks = this.nNear = this.nMid = this.nCast = 0; const C = this.chunks, r1 = this.near1 * 1.1, hide = this.near1 * 0.85;
     for (let k = 0; k < 2; k++) {
       const L = this.layers[k], O = L.offsets, G = L.G, kx = L.cx, kz = L.cz, count = L.count, ccx = Math.floor(x / CELL), ccz = Math.floor(z / CELL), mx = ((ccx % G) + G) % G, mz = ((ccz % G) + G) % G;
@@ -109,7 +109,7 @@ export class Forest {
         const s = iz * G + ix, n = count[s], cx = ccx + ox, cz = ccz + oz; if (n === 0 || kx[s] !== cx || kz[s] !== cz) continue;
         const x0 = cx * CELL - 3, z0 = cz * CELL - 3, x1 = x0 + CELL + 6, z1 = z0 + CELL + 6, lo = L.lo[s], hi = L.hi[s];
         const dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0, dy = y < lo ? lo - y : y > hi ? y - hi : 0, dz = z < z0 ? z0 - z : z > z1 ? z - z1 : 0, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (d > L.range) continue;
+        if (d > L.range || d > reach) continue;
         const base = (L.base + s * L.segs) * SEG;
         if (d < r1) this.#gather(base, n, x, y, z, planes, r1, shadow);
         let seen = true;

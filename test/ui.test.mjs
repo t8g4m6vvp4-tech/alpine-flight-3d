@@ -48,6 +48,9 @@ test('sens d’atterrissage', () => {
   const alti = meta.airports.find((a) => a.type === 'altiport');
   assert.equal(nav.landingReverse(alti.runways[0], 0, 0), alti.runways[0].slope < 0);
   assert.equal(nav.runwayStart(alti).reverse, alti.runways[0].slope > 0);
+  const small = meta.airports.find((a) => a.type === 'airfield'), r = small.runways[0];   // vallée fermée : un seul sens
+  assert.equal(nav.landingReverse(r, r.x + Math.sin(r.heading / 57.29578) * 5000, r.z - Math.cos(r.heading / 57.29578) * 5000, null, nav.oneWay(small)), false);
+  assert.equal(nav.runwayStart(small).reverse, true); assert.equal(nav.runwayStart(meta.airports[0]).reverse, false);
 });
 test('lever et coucher', () => { const s = nav.sunTimes(); near(s.rise, 6.09, 0.05); near(s.set, 20.91, 0.05); });
 test('départs en vol : au-dessus du relief', () => {

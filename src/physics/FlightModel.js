@@ -227,7 +227,10 @@ export class FlightModel {
     if (nearGround) {
       g.sample(body, ctx, env && env.wetness || 0, true);
       const parked = c.throttle < 0.03 && gs < 0.7;
-      const brake = parked ? 1 : clamp(c.brake, 0, 1), hs = h / SUB;
+      let brake = parked ? 1 : clamp(c.brake, 0, 1);
+      // train classique en Assisté : le frein se relâche avant que l'avion ne bascule sur le nez
+      if (assisted && !parked && spec.gearType === 'taildragger') brake = Math.min(brake, 0.8 * smooth(-0.06, 0.02, this.theta - 2 * b[WX] * 0.1));
+      const hs = h / SUB;
       for (let i = 0; i < SUB; i++) {
         F[0] = Fx; F[1] = Fy; F[2] = Fz; M[0] = mx; M[1] = my; M[2] = mz;
         if (g.wheelForces(hs, body, s.gear, brake, this.controls.steer)) wheels = true;

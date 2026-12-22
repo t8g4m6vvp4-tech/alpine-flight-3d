@@ -15,7 +15,7 @@ export class Landing {
     run.M.phase = 'running'; run.M.progress.total = 3;
     run.field?.setLanding(a.guides, a.touch, a.frame);
     run.target(a.touch.x, a.touch.y, a.touch.z, a.airport.name);
-    this._stage('approche', this.out ? 'Tout va bien… profitez de la vue' : 'Alignez-vous sur la piste et suivez les cadres', 0);
+    this._stage('approche', this.out ? 'Tout va bien… profite de la vue' : 'Aligne-toi sur la piste et suis les cadres', 0);
   }
   _stage(id, text, done) { if (this.stage === id) return; this.stage = id; this.run.M.progress.done = done; this.run.objective(text); }
   step(h, s) {
@@ -23,17 +23,17 @@ export class Landing {
     this.t += h; M.time = this.t;
     if (this.out && this.t > FAILURE) {
       run.ctx.controls.engineOn = false; run.ctx.controls.afterburner = false;
-      if (!this.failed) { this.failed = true; run.toast('Panne moteur !', 'warn', 3); this._stage('panne', `Planez vers ${a.airport.name} : ${Math.round(run.spec.bestGlideSpeed * 3.6)} km/h`, 0); }
+      if (!this.failed) { this.failed = true; run.toast('Panne moteur !', 'warn', 3); this._stage('panne', `Plane vers ${a.airport.name} : ${Math.round(run.spec.bestGlideSpeed * 3.6)} km/h`, 0); }
     }
     judge.step(h, s);
     toRunway(a.frame, s.position.x, s.position.z, rel);
     if (!judge.touched && !s.onGround) {
-      if (this.stage === 'roulage') this._stage('remise', 'Remise de gaz : refaites une approche', 0);
+      if (this.stage === 'roulage') this._stage('remise', 'Remise de gaz : refais une approche', 0);
       const d = Math.hypot(s.position.x - a.touch.x, s.position.z - a.touch.z);
-      if (d < 900 && s.agl < 150) this._stage('finale', s.gear < 0.9 ? 'Sortez le train !' : 'Coupez les gaz, arrondissez au ras de la piste', 1);
+      if (d < 900 && s.agl < 150) this._stage('finale', s.gear < 0.9 ? 'Sors le train !' : 'Coupe les gaz, arrondis au ras de la piste', 1);
     } else if (judge.touched) {
       if (!judge.onRunway && !run.over) { run.fail('Posé en dehors de la piste'); return; }
-      this._stage('roulage', 'Freinez jusqu’à l’arrêt en restant dans l’axe', 2);
+      this._stage('roulage', 'Freine jusqu’à l’arrêt en restant dans l’axe', 2);
       if (Math.abs(rel.cross) > a.frame.width / 2 + 12 || rel.along > a.frame.length + 25) { run.fail('Sortie de piste'); return; }
     }
     if (judge.stopped) { M.progress.done = 3; run.complete(judge.score(s.damaged), [...judge.details(), ...(s.damaged ? [{ label: 'Avion endommagé', value: '−150' }] : [])]); return; }

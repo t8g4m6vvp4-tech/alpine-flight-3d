@@ -12,7 +12,7 @@
  *   └─┴──┴─────────────────────┴─────────────────────┴──────────────┘
  *
  *   gaz [70,170 → 129,413]   palonnier [143,361 → 307,413]   frein/volets/train [143,300 → 307,350]
- *   aérofreins [143,243 → 194,294]   rangées du haut [748,8 → 886,98]
+ *   aérofreins [143,243 → 194,294]   fumigènes (voltige) [199,243 → 250,294]   rangées du haut [748,8 → 886,98]
  *   zone joystick [616,117 → 956,440], manche au repos [712,239 → 867,394]
  *
  * - Libre pour le HUD : haut-centre (x 195..740), centre (x 315..610), mini-carte en haut à gauche
@@ -50,7 +50,7 @@ export class InputSystem {
     this.lever = new ThrottleLever();
     this.gyro = new Gyro();
     this.mode = navigator.maxTouchPoints > 0 ? 'touch' : 'keys';
-    this.flying = false; this.parking = false; this.braking = false; this.hudOn = ctx.settings.get('hud');
+    this.flying = false; this.parking = false; this.smoking = false; this.braking = false; this.hudOn = ctx.settings.get('hud');
     this.shownRoll = 0; this.shownPitch = 0;     // position lissée du manche, avant inversion d'axes (affichage)
     this._brakeAt = -1e9;
     this._wThrottle = -1; this._wAb = false;     // dernières valeurs écrites, pour repérer un changement extérieur
@@ -119,8 +119,12 @@ export class InputSystem {
     this.lever.hasAb = !!(spec?.hasAfterburner ?? jet);
     this.hasGear = !!spec?.retractable;
     this.hasAirbrake = !!(spec?.hasAirbrake ?? jet);
+    this.hasFlaps = !spec || !!spec.geometry?.flaps;
+    this.hasSmoke = spec?.id === 'aero';
     if (this.editing) return;
     this.touch.setVisible('gear', this.hasGear);
+    this.touch.setVisible('flaps', this.hasFlaps);
+    this.touch.setVisible('smoke', this.hasSmoke);
     this.touch.setVisible('airbrake', this.hasAirbrake);
     this.touch.setVisible('recenter', this.gyro.active);
     this.ctx.bus.emit('input:layout');
@@ -128,6 +132,7 @@ export class InputSystem {
 
   reset() {
     const c = this.ctx.controls;
+    if (this.smoking) { this.smoking = false; this.ctx.bus.emit('fx:smoke', false); }
     this.parking = this.braking = false; this._brakeAt = -1e9;
     this.shownRoll = this.shownPitch = 0;
     this._equip();
@@ -196,7 +201,11 @@ export class InputSystem {
     }
     if (ctx.controlsOverride) return;
     switch (id) {
-      case 'flaps': c.flaps = c.flaps < 0.25 ? 0.5 : c.flaps < 0.75 ? 1 : 0; break;
+      case 'smoke':
+        if (!this.hasSmoke) break;
+        this.smoking = !this.smoking; ctx.bus.emit('fx:smoke', this.smoking);
+        break;
+      case 'flaps': if (this.hasFlaps) c.flaps = c.flaps < 0.25 ? 0.5 : c.flaps < 0.75 ? 1 : 0; break;
       case 'airbrake': if (this.hasAirbrake) c.airbrake = c.airbrake > 0.5 ? 0 : 1; break;
       case 'gear':
         if (!this.hasGear) break;

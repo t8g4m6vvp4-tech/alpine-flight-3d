@@ -7,7 +7,7 @@ export function readDebug() {
     plane: p.get('plane') || undefined, quality: p.get('quality') || undefined, weather: p.get('weather') || 'clear',
     time: n('time') ?? 9.5, cam: p.get('cam') || undefined, hud: p.get('hud') !== '0', mission: p.get('mission') || undefined,
     start: p.get('start') || undefined, x: n('x'), y: n('y'), z: n('z'), hdg: n('hdg'), pitch: n('pitch'), roll: n('roll'), speed: n('speed'),
-    assist: p.get('assist') || undefined,
+    assist: p.get('assist') || undefined, diag: p.get('diag') === '1',
   };
 }
 export function applyDebug(game, d) {

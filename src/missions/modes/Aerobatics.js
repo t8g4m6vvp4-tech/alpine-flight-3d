@@ -23,10 +23,10 @@ export class Aerobatics {
   }
   _text() {
     const run = this.run;
-    if (this.low) run.objective(`Remontez au-dessus de ${this.floor} m !`);
-    else if (this.away) run.objective('Revenez dans la zone de voltige');
+    if (this.low) run.objective(`Remonte au-dessus de ${this.floor} m !`);
+    else if (this.away) run.objective('Reviens dans la zone de voltige');
     else if (this.program) run.objective(`Figure ${this.next + 1} sur ${this.program.length} : ${FIGURES[this.program[this.next]].name}`);
-    else run.objective(this.mult > 1 ? `Enchaînement ×${num(this.mult, 2)} : continuez !` : 'Enchaînez des figures variées');
+    else run.objective(this.mult > 1 ? `Enchaînement ×${num(this.mult, 2)} : continue !` : 'Enchaîne des figures variées');
   }
   step(h, s) {
     const run = this.run;

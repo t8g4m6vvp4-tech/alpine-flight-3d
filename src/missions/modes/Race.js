@@ -19,7 +19,7 @@ export class Race {
     M.phase = 'countdown'; M.progress.total = this.gates.length;
     this.run.field?.setCourse(this.gates, this.c);
     this._aim();
-    this.run.objective('Préparez-vous : première porte droit devant');
+    this.run.objective('Prépare-toi : première porte droit devant');
   }
   _aim() {
     const g = this.gates[this.i], last = this.i === this.gates.length - 1, noun = this.gates[0].shape ? 'Porte' : 'Anneau';
@@ -44,7 +44,7 @@ export class Race {
   }
   _text() {
     const n = this.gates.length - this.i;
-    return n > 1 ? (this.gates[0].shape ? `Franchissez les portes : encore ${n}` : `Traversez les anneaux : encore ${n}`) : 'Dernière ligne droite !';
+    return n > 1 ? (this.gates[0].shape ? `Franchis les portes : encore ${n}` : `Traverse les anneaux : encore ${n}`) : 'Dernière ligne droite !';
   }
   _pass(ok, c, h = 0) {
     const run = this.run, i = this.i++;

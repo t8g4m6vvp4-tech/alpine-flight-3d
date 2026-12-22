@@ -9,7 +9,7 @@ export class Toasts {
     this.root = h('div.af-toasts', { role: 'status', 'aria-live': 'polite' });
     ctx.uiRoot.append(this.root);
     ctx.bus.on('toast', (t) => this.push(t || {}));
-    ctx.bus.on('state', (s) => this.root.classList.toggle('menu', s !== 'flying'));
+    ctx.bus.on('state', (s) => { this.root.classList.toggle('menu', s !== 'flying'); if (s === 'results') while (this.items.length) this._remove(this.items[0]); });
   }
   push({ text, kind = 'info', duration = 2.4 }) {
     if (!text) return;

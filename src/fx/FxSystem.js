@@ -35,7 +35,7 @@ export class FxSystem {
     const b = ctx.bus;
     this.off = [
       b.on('quality', (q) => { this.#amount(q); if (this.ready) this.#configure(); }),
-      b.on('state', (s) => { if (!this.ready && s === 'menu') { this.ready = true; this.#configure(); } if (s === 'menu') this.reset(); }),
+      b.on('state', (s) => { if (s === 'menu') { this.prepare(); this.reset(); } }),
       b.on('crash', (e) => this.local?.crashed(e)),
       b.on('sonicBoom', () => this.local?.sonicBoom()),
       b.on('fx:smoke', (e) => { if (e == null) this.setSmoke(!this.local?.smoke); else if (typeof e === 'object') this.setSmoke(e.on ?? true, e.color); else this.setSmoke(e); }),
@@ -43,6 +43,9 @@ export class FxSystem {
       b.on('mission:start', () => { if (this.#aerobatic()) { this.setSmoke(true); this.autoSmoke = true; } }),
     ];
   }
+
+  /** Choix du mode et compilation ; appelé par Game juste avant la compilation générale. */
+  prepare() { if (!this.ready) { this.ready = true; this.#configure(); } }
 
   #amount(q) { const a = Math.max(0.55, q.particles ?? 1); if (a === this.kernel.amount && this.particles.limit < 2600) return; this.kernel.amount = a; this.particles.setAmount(a); }
 

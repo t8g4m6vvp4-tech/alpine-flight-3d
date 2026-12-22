@@ -10,7 +10,7 @@ import { FRAG, OUT, VERT } from './common.js';
 export const VOLUME_VERT = VERT + /* glsl */`
 attribute vec4 i0, i1, i2, i3, i4;
 varying vec3 vLocal; varying float vZ;
-flat varying vec3 vRo; flat varying vec4 vHalf; flat varying vec4 vA; flat varying vec4 vB; flat varying vec4 vFog; flat varying vec3 vSun; flat varying vec3 vAmb; flat varying float vKind; flat varying float vMu;
+varying vec3 vRo; varying vec4 vHalf; varying vec4 vA; varying vec4 vB; varying vec4 vFog; varying vec3 vSun; varying vec3 vAmb; varying float vKind; varying float vMu;
 vec3 rot(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void main(){
   if (i2.w <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -26,7 +26,7 @@ void main(){
 export const VOLUME_FRAG = FRAG + /* glsl */`
 uniform float uGlow;
 varying vec3 vLocal; varying float vZ;
-flat varying vec3 vRo; flat varying vec4 vHalf; flat varying vec4 vA; flat varying vec4 vB; flat varying vec4 vFog; flat varying vec3 vSun; flat varying vec3 vAmb; flat varying float vKind; flat varying float vMu;
+varying vec3 vRo; varying vec4 vHalf; varying vec4 vA; varying vec4 vB; varying vec4 vFog; varying vec3 vSun; varying vec3 vAmb; varying float vKind; varying float vMu;
 
 // rgb = lumière émise par mètre
 vec3 flame(vec3 p){

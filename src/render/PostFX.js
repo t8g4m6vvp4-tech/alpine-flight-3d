@@ -77,6 +77,9 @@ export class PostFX {
     this._free();
     this.width = W; this.height = H;
     const opt = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false };
+    // flou et rayons : sans alpha ni signe, deux à quatre fois moins de mémoire et de bande passante que RGBA16F
+    const compact = this.ctx.renderer.extensions.has('EXT_color_buffer_float');
+    const glow = compact ? { ...opt, type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : opt, beam = compact ? { ...opt, format: THREE.RedFormat } : opt;
     const depth = this.depthTexture = new THREE.DepthTexture(W, H, THREE.FloatType);
     depth.minFilter = depth.magFilter = THREE.NearestFilter;
     this.colorTarget = new THREE.WebGLRenderTarget(W, H, { ...opt, depthTexture: depth, depthBuffer: true, stencilBuffer: false, samples: 0 });
@@ -85,10 +88,10 @@ export class PostFX {
     this.mips = [];
     for (let i = 0, a = W, b = H; i < MIPS; i++) {
       a = Math.max(2, a >> 1); b = Math.max(2, b >> 1);
-      this.mips.push(new THREE.WebGLRenderTarget(a, b, { ...opt, depthBuffer: false }));
+      this.mips.push(new THREE.WebGLRenderTarget(a, b, { ...glow, depthBuffer: false }));
     }
     const qw = Math.max(2, W >> 2), qh = Math.max(2, H >> 2);
-    this.rays = [0, 1].map(() => new THREE.WebGLRenderTarget(qw, qh, { ...opt, depthBuffer: false }));
+    this.rays = [0, 1].map(() => new THREE.WebGLRenderTarget(qw, qh, { ...beam, depthBuffer: false }));
     this._applyScale();
   }
 

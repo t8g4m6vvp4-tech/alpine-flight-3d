@@ -56,7 +56,7 @@ vec3 reflection(vec3 P, vec3 R, float soft){
     prev = t; t *= k;
   }
   float cover = (1.0 - smoothstep(0.0, soft, best)) * (1.0 - smoothstep(6500.0, 9000.0, tb)); if (cover < 0.01) return sky;
-  vec3 q = P + R * tb; q.y = min(q.y, terrainHeightFast(q.xz)); return mix(sky, slopeColor(q, 1.0 - smoothstep(6.0, 40.0, q.y - P.y)), cover);
+  vec3 q = P + R * tb; q.y = min(q.y, terrainHeightFast(q.xz)); return mix(sky, slopeColor(q, 1.0 - smoothstep(3.0, 14.0, q.y - P.y)), cover);
 }
 void main(){
   vec3 V = cameraPosition - vWp; float dist = length(V); V /= dist; bool river = vFlow.z > 0.0; vec2 p = vWp.xz;
@@ -64,11 +64,12 @@ void main(){
   // trait de côte lissé au pixel
   float shoreA = smoothstep(-0.05 - px * 0.6, 0.4 + px * 0.6, depth), speed = length(vFlow.xy), foam = 0.0; vec2 n; float noise;
   if (river) {
-    float e = abs(vBank.x), fw = fwidth(vBank.x); shoreA *= 1.0 - smoothstep(1.0, 1.0 + 8.0 / vFlow.z + fw, e);
+    float e = abs(vBank.x), fw = fwidth(vBank.x); shoreA *= 1.0 - smoothstep(1.0, 1.0 + 2.6 / vFlow.z + fw, e);
     float T = uTime * 0.45, f0 = fract(T), f1 = fract(T + 0.5), w = abs(f0 * 2.0 - 1.0); vec2 dir = vFlow.xy / max(speed, 1e-3), q = vec2(vBank.x * vFlow.z, vBank.y * 0.45), s = vec2(0.0, speed * 0.45 / 0.45);
     vec3 a = wave((q - s * f0) / 21.0), b = wave((q - s * f1) / 21.0 + 0.37), m = mix(a, b, w), c = mix(wave((q - s * f0) / 7.3), wave((q - s * f1) / 7.3 + 0.61), w);
     vec2 l = m.xy * 0.75 + c.xy * 0.6; n = (vec2(-dir.y, dir.x) * l.x + dir * l.y) * (0.35 + 0.16 * speed); noise = mix(m.z, c.z, 0.45);
-    foam = smoothstep(3.0, 9.0, speed) * smoothstep(0.42, 0.78, noise + 0.018 * speed) + 0.5 * smoothstep(0.72, 1.0, e) * smoothstep(1.6, 4.0, speed) * smoothstep(0.45, 0.65, noise);
+    float brook = 1.0 - smoothstep(5.0, 16.0, vFlow.z);   // torrent étroit : radiers dès les faibles pentes
+    foam = smoothstep(3.0 - 2.0 * brook, 9.0, speed) * smoothstep(0.52, 0.82, noise + 0.01 * speed) + 0.5 * smoothstep(0.72, 1.0, e) * smoothstep(1.6, 4.0, speed) * smoothstep(0.45, 0.65, noise);
   } else {
     vec2 w = uWind * uTime; vec3 a = wave((p + w * 0.55) / 34.0), b = wave((vec2(p.y, -p.x) + w.yx * 0.4) / 13.0), c = wave((p * mat2(0.8, 0.6, -0.6, 0.8) - w * 1.2) / 163.0), gust = wave((p + w * 2.0) / 1900.0);
     float g = 0.35 + 0.9 * smoothstep(0.35, 0.7, gust.z); n = (a.xy * 0.34 + vec2(-b.y, b.x) * 0.24 + c.xy * 0.3) * g * (0.8 + 0.05 * length(uWind)); noise = mix(a.z, b.z, 0.5);
@@ -81,7 +82,7 @@ void main(){
   float shade = sunVisibility(vWp), d = max(depth, 0.0) / max(0.25, 0.35 + 0.65 * V.y);
   vec3 lit = (uSunColor * max(uSunDir.y, 0.0) * shade + uAmbSky) / 3.14159;
   // eau de fonte : farine glaciaire turquoise, plus dense au large
-  vec3 body = mix(vec3(0.05, 0.27, 0.27), vec3(0.008, 0.078, 0.115), smoothstep(1.0, 26.0, depth)); if (river) body = mix(vec3(0.085, 0.17, 0.15), vec3(0.05, 0.125, 0.125), smoothstep(0.5, 2.5, depth));
+  vec3 body = mix(vec3(0.05, 0.27, 0.27), vec3(0.008, 0.078, 0.115), smoothstep(1.0, 26.0, depth)); if (river) body = mix(vec3(0.085, 0.17, 0.15), vec3(0.05, 0.125, 0.125), smoothstep(0.5, 2.5, depth)) * (vFlow.z < 16.0 ? vec3(0.95, 0.86, 0.8) : vec3(1.0));
   float T = exp(-d * (river ? 0.75 : 0.42)), H = pow(max(dot(N, normalize(V + uSunDir)), 0.0), mix(700.0, 160.0, far));
   vec3 spec = uSunColor * shade * H * mix(5.0, 2.6, far) * (0.02 + 0.98 * pow(1.0 - max(dot(V, normalize(V + uSunDir)), 0.0), 5.0)) * 4.0;
   vec3 col = body * lit * (1.0 - T) * (1.0 - F) + reflection(vWp, R, 0.035 + 0.14 * ripple) * F + spec; float a = 1.0 - T * (1.0 - F);

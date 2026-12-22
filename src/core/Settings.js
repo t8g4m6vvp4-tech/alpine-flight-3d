@@ -3,6 +3,7 @@ const KEY = 'alpineflight.settings.v1';
 export const DEFAULTS = {
   // graphismes
   quality: 'high',            // eco | balanced | high | ultra
+  autoQuality: true,          // vrai tant que ni le joueur ni la mesure du premier lancement n'ont fixé la qualité
   targetFps: 60,              // 30 | 60 | 120
   dynamicResolution: true,
   showFps: false,
@@ -40,13 +41,21 @@ export const DEFAULTS = {
   dayCycle: true,
 };
 
+const CHOICES = { quality: ['eco', 'balanced', 'high', 'ultra'], targetFps: [30, 60, 120], flightMode: ['assisted', 'simulation'] };
+/** Une valeur enregistrée abîmée ou d'une ancienne version ne doit pas bloquer le jeu. */
+const valid = (k, v) => {
+  if (CHOICES[k]) return CHOICES[k].includes(v);
+  if (k === 'controlsLayout') return v === null || (typeof v === 'object' && !Array.isArray(v));
+  return typeof v === typeof DEFAULTS[k] && (typeof v !== 'number' || Number.isFinite(v));
+};
+
 export class Settings {
   #data; #subs = new Map(); #t = 0;
   constructor() {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { /* stockage indisponible */ }
     this.#data = { ...DEFAULTS };
-    for (const k in saved) if (k in DEFAULTS) this.#data[k] = saved[k];
+    for (const k in saved) if (Object.hasOwn(DEFAULTS, k) && valid(k, saved[k])) this.#data[k] = saved[k];
   }
   get(k) { return this.#data[k]; }
   /** Modifie sans enregistrer (paramètres d'URL de test). */

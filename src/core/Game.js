@@ -3,6 +3,9 @@ import { EventBus } from './EventBus.js';
 import { Settings } from './Settings.js';
 import { QUALITY } from './Quality.js';
 import { REGISTRY } from './registry.js';
+import { FrameSlots } from './FrameSlots.js';
+import { prefetch, release } from './workers/pool.js';
+import { releaseOthers, warmUp } from '../render/warmup.js';
 import { atmos, patchScene } from '../render/atmosphere.js';
 import { WorldData } from '../world/WorldData.js';
 import { Colliders } from '../physics/Colliders.js';
@@ -33,6 +36,7 @@ export class Game {
       game: this, renderer, scene, camera, canvas, uiRoot,
       bus: new EventBus(), settings,
       quality: QUALITY[settings.get('quality')] || QUALITY.high,
+      slots: new FrameSlots(),           // au plus une tranche de travail lourde par image
       world: null, colliders: new Colliders(), atmos,
       env: {
         timeOfDay: 9.5, dayLength: 1440, sunDir: new THREE.Vector3(0.4, 0.6, 0.3).normalize(),
@@ -64,10 +68,12 @@ export class Game {
   }
 
   async load() {
-    const { ctx } = this;
+    const { ctx } = this, log = this.loadLog = {};              // durées par étape, lues par tools/perf.mjs
+    prefetch();                                                  // sons, nuages et ciel calculés en parallèle
+    let mark = performance.now(); const lap = (n) => { const t = performance.now(); log[n] = Math.round(t - mark); mark = t; };
     this.onProgress(0.02, 'Chargement du relief…');
     ctx.world = await WorldData.load(undefined, (p) => this.onProgress(0.02 + p * 0.2, 'Chargement du relief…'));
-    this.resize();
+    lap('monde'); this.resize();
     const LABEL = { terrain: 'Sculpture des montagnes…', water: 'Remplissage des lacs…', vegetation: 'Plantation des forêts…', structures: 'Construction des villages…', clouds: 'Formation des nuages…', audio: 'Accord des moteurs…', sky: 'Lever du soleil…' };
     let i = 0;
     for (const [name, imp, cls] of REGISTRY) {
@@ -85,6 +91,7 @@ export class Game {
         delete ctx.systems[name];
         console.error(`[système ${name}] échec`, e);
       }
+      lap(name);
       await new Promise((r) => setTimeout(r, 0));
     }
     ctx.cam = ctx.systems.camera || null;
@@ -93,20 +100,35 @@ export class Game {
     const ids = this.debug.plane ? [this.debug.plane] : Object.keys(SPECS);
     for (const id of ids) {
       this.onProgress(0.84, 'Préparation des avions…');
-      const v = await createAircraftVisual(id, ctx);
-      v.group.visible = false;
-      ctx.scene.add(v.group);
-      this._visuals.set(id, v);
+      try {
+        const v = await createAircraftVisual(id, ctx);
+        v.group.visible = false;
+        ctx.scene.add(v.group);
+        this._visuals.set(id, v);
+      } catch (e) { this.failed.push(`avion ${id}`); console.error(`[avion ${id}] échec`, e); }
       await new Promise((r) => setTimeout(r, 0));
     }
-    this.resize();
+    if (!this._visuals.size) throw new Error('Aucun avion n’a pu être construit');
+    lap('avions'); this.resize();
     patchScene(ctx.scene);
     this.onProgress(0.92, 'Compilation des effets…');
     for (const v of this._visuals.values()) v.group.visible = true;
+    ctx.systems.fx?.prepare?.();
     try { await (ctx.systems.post?.compileAsync ? ctx.systems.post.compileAsync(ctx.scene, ctx.camera) : ctx.renderer.compileAsync(ctx.scene, ctx.camera)); } catch (e) { console.warn(e); }
     for (const v of this._visuals.values()) v.group.visible = false;
+    lap('compilation'); this._warm(); lap('préchauffe'); release();
     this.onProgress(1, 'Prêt');
     this.setState('menu');
+  }
+
+  /** Premier dessin de tout ce qui peut apparaître, hors vol ; à refaire quand la qualité change de programmes. */
+  _warm() {
+    const { ctx } = this;
+    try {
+      this._upd('lighting', 0); ctx.camera.updateMatrixWorld();
+      warmUp(ctx, () => this.render()); if (ctx.aircraft) releaseOthers(this._visuals.values(), ctx.aircraft.visual);
+    } catch (e) { console.error('[préchauffe]', e); }
+    ctx.systems.clouds?.volumetric?.reset?.();
   }
 
   setState(s) { this.ctx.state = s; this.ctx.bus.emit('state', s); }
@@ -118,6 +140,7 @@ export class Game {
     this.ctx.bus.emit('quality', q);
     this.resize();
     patchScene(this.ctx.scene);
+    if (this.ctx.state !== 'loading') this._warm();
   }
 
   resize() {
@@ -152,6 +175,7 @@ export class Game {
       };
     }
     ctx.aircraft.visual.group.visible = true;
+    releaseOthers(this._visuals.values(), ctx.aircraft.visual);
     ctx.time = 0;
     if (o.time != null) ctx.env.timeOfDay = o.time;
     ctx.systems.weather?.setWeather?.(o.weather || 'clear', true);
@@ -175,10 +199,10 @@ export class Game {
       const sx = Math.sin(hdg * DEG), sz = -Math.cos(hdg * DEG);
       const x = rw.x - sx * back, z = rw.z - sz * back;
       const slope = (rw.slope || 0) * (st.reverse ? -1 : 1);
-      c.gearDown = true; c.flaps = 0.5; c.throttle = 0; c.brake = 0;
+      c.gearDown = true; c.flaps = spec.geometry.flaps ? 0.5 : 0; c.throttle = 0; c.brake = 0;
       ctx.aircraft.model.spawn({
         position: { x, y: ctx.world.heightAt(x, z), z }, heading: hdg, pitch: Math.atan(slope) / DEG,
-        speed: 0, onGround: true, gearDown: true, throttle: 0, engineOn: true, flaps: 0.5,
+        speed: 0, onGround: true, gearDown: true, throttle: 0, engineOn: true, flaps: c.flaps,
       });
     } else {
       c.gearDown = st.gearDown ?? !spec.retractable; c.flaps = st.flaps || 0;
@@ -200,7 +224,7 @@ export class Game {
   /** Réinitialisation de l'avion : retour au départ. */
   resetAircraft() { this.ctx.bus.emit('reset'); this.restart(); }
   pause() { const c = this.ctx; if (c.playing && !c.paused) { c.paused = true; this.setState('paused'); } }
-  resume() { const c = this.ctx; if (c.playing && c.paused) { c.paused = false; this._last = 0; this.setState('flying'); } }
+  resume() { const c = this.ctx; if (c.playing && c.paused) { c.paused = false; this._last = 0; c.systems.perf?.restart(); this.setState('flying'); } }
   quitToMenu() {
     const c = this.ctx;
     c.systems.missions?.abort?.();
@@ -212,7 +236,7 @@ export class Game {
 
   run() {
     if (this._running) return;
-    this._running = true; this._last = 0;
+    this._running = true; this._last = 0; this.ctx.systems.perf?.restart();
     this._raf = requestAnimationFrame(this._loop);
   }
   stop() { this._running = false; cancelAnimationFrame(this._raf); }
@@ -221,13 +245,15 @@ export class Game {
     if (!this._running) return;
     this._raf = requestAnimationFrame(this._loop);
     const perf = this.ctx.systems.perf;
-    if (perf?.shouldSkip?.(now)) return;            // limiteur d'images
-    const dt = this._last ? Math.min((now - this._last) / 1000, 0.1) : 1 / 60;
+    // premiers rappels sans dessin : cadence réelle de l'écran (60, 120, ou 30 en économie d'énergie)
+    if (perf && !this._timed) { this._timed = perf.idle(now); return; }
+    if (perf?.shouldSkip(now)) return;            // limiteur d'images
+    const dt = perf ? perf.delta(now) : this._last ? Math.min((now - this._last) / 1000, 0.1) : 1 / 60;
     this._last = now;
-    perf?.beginFrame?.(now, dt);
+    perf?.beginFrame(now, dt);
     this.tick(dt);
-    this.render();
-    perf?.endFrame?.();
+    if (!perf?.holdRender) this.render();
+    perf?.endFrame();
   }
 
   _fixed(dt) {
@@ -252,7 +278,7 @@ export class Game {
 
   tick(dt) {
     const { ctx } = this;
-    ctx.dt = dt; ctx.frame++;
+    ctx.dt = dt; ctx.frame++; ctx.slots.begin();
     atmos.uTime.value = (atmos.uTime.value + (ctx.paused ? 0 : dt)) % 7200;
     this._upd('input', dt);
     this._fixed(dt);

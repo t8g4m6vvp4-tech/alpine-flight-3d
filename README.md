@@ -48,6 +48,7 @@ npm run dev
 | `npm run shot -- --url "?auto=1" --out shots/a.png` | capture d'écran automatique |
 | `node tools/make-icons.mjs` | régénère les icônes, les écrans de démarrage et l'illustration de chargement |
 | `node tools/test-pwa.mjs` | test de bout en bout : sous-chemin, hors connexion, pause, rotation, mise à jour |
+| `node tools/perf.mjs --scenario fighter` | mesures de performances (voir plus bas) |
 | `node tools/package.mjs` | compile et crée les deux archives dans `release/` |
 
 Les outils qui pilotent un navigateur utilisent Chromium : `npx playwright-core install chromium-headless-shell`, ou la variable `CHROMIUM=/chemin/vers/chromium` pour les icônes et le test PWA.
@@ -66,3 +67,19 @@ Les outils qui pilotent un navigateur utilisent Chromium : `npx playwright-core 
 | `tools/` | génération du monde, icônes, captures, tests, archives |
 
 Les conventions et contrats entre modules sont décrits dans `ARCHITECTURE.md`.
+
+### Performances
+
+`node tools/perf.mjs --scenario <nom> [--quality eco|balanced|high|ultra] [--seconds 40] [--json fichier]`
+
+| Scénario | Mesure |
+| --- | --- |
+| `fighter`, `city`, `descent` | temps processeur par système (moyenne, p99, maximum) sur une trajectoire imposée, appels de dessin, envois |
+| `heap` | octets alloués par image et principales fonctions responsables |
+| `shaders` | programmes compilés après le chargement (doit rester à 0) |
+| `load` | durée de chaque étape du chargement, tâches longues |
+| `memory` | textures et tampons GPU, tableaux ; à lancer avec `--w 956 --h 440 --dpr 1.8` |
+| `pacing` | limiteur 30/60/120 sur écran simulé |
+| `gpu` | budget GPU par passe : **estimation** calculée à la main, pas une mesure |
+
+Les outils tournent sans carte graphique : les appels de dessin sont neutralisés pendant les mesures. Seul un essai sur l'iPhone (Réglages, « Afficher les images par seconde ») donne la fluidité réelle.

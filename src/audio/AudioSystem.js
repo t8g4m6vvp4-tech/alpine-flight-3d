@@ -7,7 +7,7 @@ import { EngineVoice } from './EngineVoice.js';
 import { AeroVoice } from './AeroVoice.js';
 import { SystemsVoice } from './SystemsVoice.js';
 import { Ambience } from './Ambience.js';
-import { Alerts } from './Alerts.js';
+import { Alerts, lowFlight } from './Alerts.js';
 import { Shots } from './Shots.js';
 import { sat, clamp } from './graph.js';
 
@@ -193,7 +193,7 @@ export class AudioSystem {
     this.voice.update(f);
     this.aero.update(f, a.state, this.profile);
     this.systems.update(h, f, a.state, this.profile, ctx.world);
-    this.alertVoice.update(h, f, a.state, a.spec, this.profile, ctx.controls, ctx.world);
+    this.alertVoice.update(h, f, a.state, a.spec, this.profile, ctx.controls, ctx.world, lowFlight(ctx));
   }
 
   /** Construit la trame sonore : point d'écoute, propagation, état moteur entendu. */

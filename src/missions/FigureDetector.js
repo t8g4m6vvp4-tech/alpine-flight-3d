@@ -134,10 +134,10 @@ export class FigureDetector {
     const dot = clamp(this.fx * this.r0x + this.fy * this.r0y + this.fz * this.r0z, -1, 1);
     this.rDev = Math.max(this.rDev, Math.acos(dot));
     const a = this.rAng - this.rBase;
-    if (Math.abs(a) > 345 * DEG) {
+    if (Math.abs(a) > 335 * DEG) {                    // manche rendu un peu tôt : la fin se fait ailes redressées
       this.rolls++;
       if (this.rDev < 65 * DEG) {
-        const snap = this.rStall / this.rT > 0.35, barrel = this.rDev > 32 * DEG;
+        const snap = this.rStall / this.rT > 0.35, barrel = this.rDev > 38 * DEG;
         this._emit(snap ? 'snap' : barrel ? 'barrel' : 'roll', barrel || snap ? 1 : 1 - this.rDev / DEG / 80, this.rolls);
       }
       this.rBase += Math.sign(a) * PI2; this.rDev = 0; this.rStall = 0; this.rT = 0;

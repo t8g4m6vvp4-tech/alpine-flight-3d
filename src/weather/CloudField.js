@@ -1,4 +1,5 @@
 import { cloudVolume, weatherMap, runSliced } from './noise.js';
+import { heavy } from '../core/workers/pool.js';
 
 /** Période horizontale de la carte météo (m) ; les tuiles 3D en sont des sous-multiples entiers. */
 export const MAP_SIZE = 36864;
@@ -6,7 +7,7 @@ export const BASE_TILE = MAP_SIZE / 11;
 export const LUMP_TILE = MAP_SIZE / 23;    // choux-fleurs
 export const DETAIL_TILE = MAP_SIZE / 71;  // effilochures
 /** Marge maximale, creusement par les choux-fleurs et les effilochures, durcissement du bord : partagés avec le GLSL. */
-export const SHAPE = { gain: 1.22, gainCu: 1.04,  lump: 0.34, wisp: 0.17, soft: 0.2 };
+export const SHAPE = { gain: 1.22, gainCu: 1.04,  lump: 0.34, wisp: 0.24, soft: 0.2 };
 export const MAP_RES = 512;
 export const VOL_RES = 64;
 
@@ -32,8 +33,9 @@ export class CloudField {
   }
 
   async generate(onProgress) {
-    this.map = await runSliced(weatherMap(MAP_RES), (p) => onProgress?.(p * 0.2));
-    this.volume = await runSliced(cloudVolume(VOL_RES), (p) => onProgress?.(0.2 + p * 0.8));
+    const make = async (task, res, gen, a, b) => { try { const r = await heavy(task, { res }); if (r) return r; } catch { /* calculé ici */ } return runSliced(gen(res), (p) => onProgress?.(a + p * b)); };
+    this.map = await make('cloudMap', MAP_RES, weatherMap, 0, 0.2);
+    this.volume = await make('cloudVolume', VOL_RES, cloudVolume, 0.2, 0.8);
   }
 
   /** Avance la dérive horizontale (vent) et l'évolution interne. */

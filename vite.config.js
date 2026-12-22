@@ -5,6 +5,16 @@ import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
+/** Numéro affiché dans les réglages : version du paquet et empreinte des sources (identique d'une machine à l'autre). */
+function buildId(command) {
+  const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  if (command !== 'build') return `${version} · développement`;
+  const names = readdirSync(join(root, 'src'), { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name)).sort();
+  const hash = createHash('sha256');
+  for (const f of [join(root, 'index.html'), ...names]) hash.update(relative(root, f).split(sep).join('/')).update(readFileSync(f));
+  return `${version} · ${hash.digest('hex').slice(0, 7)}`;
+}
+
 const digest = (data) => createHash('sha256').update(data).digest('hex').slice(0, 12);
 // Hors précache : le service worker lui-même, les écrans de démarrage (gérés par iOS) et les fichiers techniques.
 const SKIP = /^(sw\.js|\..*|icons\/startup-.*|.*\.map)$/;
@@ -45,7 +55,8 @@ function precache() {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  define: { __BUILD__: JSON.stringify(buildId(command)) },
   base: './',
   plugins: [precache()],
   server: { hmr: process.env.NO_HMR ? false : undefined },
@@ -58,4 +69,4 @@ export default defineConfig({
       output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }] } },
     },
   },
-});
+}));

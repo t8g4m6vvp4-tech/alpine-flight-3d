@@ -9,6 +9,7 @@ import { CATEGORIES, MISSIONS } from './catalog.js';
 import { Records, medalFor } from './records.js';
 import { FigureDetector } from './FigureDetector.js';
 import { BridgeWatch, FreeFlight } from './FreeFlight.js';
+import { Bounds } from './Bounds.js';
 import { Race } from './modes/Race.js';
 import { LowLevel } from './modes/LowLevel.js';
 import { Landing } from './modes/Landing.js';
@@ -47,6 +48,7 @@ export class MissionSystem {
     this.run = null; this.mode = null; this.prev = { x: 0, y: 0, z: 0 }; this.hasPrev = false;
     this.detector = new FigureDetector((f) => this.mode?.figure?.(f));
     this.bridges = ctx.world ? new BridgeWatch(ctx.world.meta, (name) => this.mode?.bridge?.(name)) : null;
+    this.bounds = ctx.world ? new Bounds(ctx) : null;
     const { bus } = ctx;
     this.offs = [
       bus.on('touchdown', (e) => { if (this._live()) this.mode.touchdown?.(e, ctx.aircraft.state); }),
@@ -109,7 +111,8 @@ export class MissionSystem {
   update(dt) {
     const { ctx, run } = this;
     this.field?.update(ctx.paused || !ctx.playing ? 0 : dt);
-    if (!run || !run.def || run.over || ctx.paused) return;
+    if (run && !run.over && !ctx.paused) this.bounds?.update(dt, run);
+    if (this.run !== run || !run || !run.def || run.over || ctx.paused) return;
     run.wait -= dt;
     if (run.dirty && run.wait <= 0) { run.dirty = false; run.wait = UPDATE_PERIOD; ctx.bus.emit('mission:update', ctx.mission); }
   }
@@ -118,7 +121,7 @@ export class MissionSystem {
 
   // ---- interne ----
   _live() { return this.mode && this.run && !this.run.over && this.hasPrev; }
-  _clear() { this.run = null; this.mode = null; this.hasPrev = false; this.ctx.mission = null; this.detector.reset(); this.field?.clear(); }
+  _clear() { this.run = null; this.mode = null; this.hasPrev = false; this.ctx.mission = null; this.bounds?.reset(); this.detector.reset(); this.field?.clear(); }
 
   _setup(def, plane) {
     const key = `${def.id}/${plane}`;

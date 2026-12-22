@@ -8,11 +8,11 @@ const STICK_R = 62;                  // course du manche (pt, échelle 1)
 const TH = { zero: 203, full: 29, fullAb: 52, ab: 22, bottom: 218, len: 204 };   // géométrie de la manette
 const HOLD = { reset: 0.9, engine: 0.7 };
 const LABEL = {
-  brake: 'Frein (double appui : frein de parking)', flaps: 'Volets', gear: 'Train', airbrake: 'Aérofreins',
+  brake: 'Frein (double appui : frein de parking)', flaps: 'Volets', gear: 'Train', airbrake: 'Aérofreins', smoke: 'Fumigènes',
   pause: 'Pause', camera: 'Changer de caméra', hud: 'Afficher ou masquer les instruments',
   engine: 'Moteur', reset: 'Réinitialiser (maintenir)', recenter: 'Recentrer le gyroscope',
 };
-const TEXT = { brake: 'FREIN', gear: 'TRAIN', airbrake: 'AÉROF.' };
+const TEXT = { brake: 'FREIN', gear: 'TRAIN', airbrake: 'AÉROF.', smoke: 'FUMÉE' };
 
 const make = (tag, cls, parent, html) => {
   const e = document.createElement(tag);
@@ -190,7 +190,7 @@ export class TouchControls {
       case 'rudder': this.rudderActive = true; this._rudder(p.x); break;
       case 'throttle': break;
       case 'brake': inp.brakeDown(); break;
-      case 'flaps': case 'gear': case 'airbrake': case 'camera': case 'hud': case 'recenter': inp.command(id); break;
+      case 'flaps': case 'gear': case 'airbrake': case 'smoke': case 'camera': case 'hud': case 'recenter': inp.command(id); break;
       case 'engine': if (!inp.ctx.controls.engineOn) { inp.command('engine'); c.hold = -1; } break;
     }
     if (HOLD[id] && c.hold === 0) { c.el.classList.add('hold'); c.ring.style.strokeDashoffset = 100; }
@@ -253,8 +253,8 @@ export class TouchControls {
       case 'throttle': this.lateral = 0; inp.lever.settle(); break;
       case 'brake': inp.brakeUp(); break;
       case 'pause': if (!cancelled && this._inside(p)) inp.command('pause'); break;
-      case 'reset': if (!cancelled && pending) inp.toast('Maintenir pour réinitialiser'); break;
-      case 'engine': if (!cancelled && pending) inp.toast('Maintenir pour couper le moteur'); break;
+      case 'reset': if (!cancelled && pending) inp.toast('Maintiens pour réinitialiser'); break;
+      case 'engine': if (!cancelled && pending) inp.toast('Maintiens pour couper le moteur'); break;
     }
   }
 
@@ -345,6 +345,7 @@ export class TouchControls {
     const moving = !!st && st.gear > 0.02 && st.gear < 0.98;
     if (this._set('gearMove', moving)) c.gear.el.classList.toggle('mov', moving);
     if (this._set('air', ctl.airbrake > 0.5)) this._lit('airbrake', ctl.airbrake > 0.5);
+    if (this._set('smoke', input.smoking)) this._lit('smoke', input.smoking);
     if (this._set('park', input.parking)) {
       this._lit('brake', input.parking);
       c.brake.el.querySelector('b').textContent = input.parking ? 'PARK' : 'FREIN';

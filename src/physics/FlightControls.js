@@ -10,7 +10,7 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 export const LAWS = {
-  trainer: { roll: 1.15, rollK: 6, nMax: 4.2, nMin: -0.8, alphaMax: 14.2 * D, alphaMin: -9 * D, bank: 62 * D, level: 1.0, kn: 4.5, ka: 4, kq: 7, kb: 2.2, slip: 14 * D, gamma: 0.8, tau: 0.055, climb: 0.075, rotate: 9 * D },
+  trainer: { roll: 1.15, rollK: 6, nMax: 4.2, nMin: -0.8, alphaMax: 14.2 * D, alphaMin: -9 * D, bank: 62 * D, level: 1.0, kn: 4.5, ka: 4, kq: 7, kb: 2.2, slip: 14 * D, gamma: 0.8, tau: 0.055, climb: 0.075, rotate: 9 * D, acro: [0.6, 2.1], nAcro: -1.5, acroFloor: 90 },
   aero: { roll: 4.2, rollK: 11, nMax: 7, nMin: -3, alphaMax: 15.5 * D, alphaMin: -13 * D, bank: 72 * D, level: 1.4, kn: 6, ka: 6, kq: 11, kb: 3, slip: 18 * D, gamma: 1, tau: 0.035, climb: 0.14, rotate: 8 * D },
   fighter: { roll: 3.4, rollK: 7, nMax: 7.5, nMin: -2, alphaMax: 23 * D, alphaMin: -9 * D, bank: 72 * D, level: 1.1, kn: 3.5, ka: 3.5, kq: 6, kb: 2, slip: 7 * D, gamma: 0.7, tau: 0.045, climb: 0.17, rotate: 11 * D },
 };
@@ -28,7 +28,7 @@ export class FlightControls {
   }
 
   reset(gamma, elevator, onGround) {
-    this.gammaRef = clamp(gamma, -0.4, 0.4); this.trim = elevator; this.rollTrim = 0; this.sp = this.sr = this.sy = 0; this.airTime = onGround ? 0 : 1; this.hold = this.gammaRef; this.held = !onGround; this.axis = this.acro = false; this.psi = 0;
+    this.gammaRef = clamp(gamma, -0.4, 0.4); this.trim = elevator; this.rollTrim = 0; this.sp = this.sr = this.sy = 0; this.airTime = onGround ? 0 : 1; this.hold = this.gammaRef; this.held = !onGround; this.axis = this.acro = this.rolling = false; this.sway = 0; this.closure = 0; this.lastAgl = -1; this.psi = 0;
     this.cmd.elevator = elevator; this.cmd.aileron = this.cmd.rudder = 0; this.steer = 0;
   }
 
@@ -119,31 +119,37 @@ export class FlightControls {
     const slow = smooth(0.7, 1.3, m.ias / s.vs);
     // --- roulis : petite course = inclinaison demandée, manche à fond = tonneau
     const pMax = L.roll * clamp(0.35 + (0.65 * m.ias) / s.cruiseSpeed, 0.4, 1.15);
-    const acro = smooth(0.82, 0.96, ar);
+    let acro = smooth(0.82, 0.96, ar);
+    // avion-école : pas de tonneau amorcé trop bas, le manche à fond donne alors un virage serré ; un tonneau commencé se termine
+    if (acro < 0.5) this.rolling = false; else if (Math.abs(m.phi) > 1.2 && m.state.agl > 60) this.rolling = true;
+    if (L.acroFloor && !this.rolling) acro *= smooth(0.6 * L.acroFloor, L.acroFloor, m.state.agl);
     const loop = smooth(0.7, 0.92, ap);          // en boucle, on ne redresse pas les ailes
     const vertical = smooth(0.12, 0.4, Math.cos(m.theta));
     let ref = sr * L.bank + this.sy * 9 * D;
     // tirer en virage le resserre au lieu de faire monter : l'inclinaison suit la charge demandée
     const share = smooth(0.2, 0.55, ar) * smooth(0.02, 0.2, sp), steady = Math.cos(ref);
     if (share > 0) { const b = 0.96 * Math.acos(1 / (1 / steady + sp * (L.nMax - 1))); if (b > Math.abs(ref)) ref += Math.sign(sr) * (b - Math.abs(ref)) * share; }
-    let e = ref - m.phi;
+    // dans l'air agité l'avion remue vraiment : la tenue d'ailes absorbe les rafales sans les gommer
+    this.sway += (clamp(m.gustRoll * 1.6, -0.16, 0.16) - this.sway) * Math.min(1, h * 5);
+    let e = ref + this.sway * (1 - acro) - m.phi;
     const release = ar < 0.06;
     const k = release ? L.level * (Math.abs(m.phi) > 1.2 ? 1.5 : 1) : 2.2;
     const lim = release ? Math.min(pMax, 0.9 + 0.35 * L.roll) : pMax * (0.35 + 0.65 * ar);
     const hold = clamp(k * e, -lim, lim) * vertical * (1 - (release ? loop : 0));
     const p = hold + (sr * pMax - hold) * acro;
+    // --- réserve de vitesse : l'énergie reste souveraine, la pente cède avant le décrochage
+    const vs = s.vs - (s.vs - s.vs0) * m.state.flaps, reserve = (m.ias - (1.35 - 0.2 * m.state.throttle) * vs) / vs;
     // --- tangage : facteur de charge demandé autour du maintien de pente
     const upright = smooth(0, 0.35, cphi);
     const turn = cg / Math.max(cphi, 0.3, steady * share);
     let n = 0.9 + (turn - 0.9) * upright;
-    n += (0.3 + 0.95 * cphi - n) * acro;         // tonneau : la charge suit la gravité, l'axe reste tendu
+    n += ((L.acro?.[0] ?? 0.3) + (L.acro?.[1] ?? 0.95) * cphi - n) * acro;         // tonneau : la charge suit la gravité, l'axe reste tendu
     const active = ap > 0.015;
     if (active || acro > 0.5 || cphi < 0.2) { this.gammaRef = this.hold = m.gamma; this.held = false; this.acro = (this.acro || acro > 0.5 || cphi < 0.2) && !(active && cphi > 0.5 && acro < 0.1); }
     else {
       if (!this.held) { this.gammaRef = this.acro ? 0 : clamp(m.gamma + 0.35 * m.wxPath, -0.4, 0.4); this.acro = false; this.hold = clamp(m.gamma, -0.4, 0.4); this.held = true; }
       if (Math.abs(this.gammaRef) < 3.5 * D) this.gammaRef -= clamp(this.gammaRef, -0.6 * D * h, 0.6 * D * h);
-      // l'énergie reste souveraine : la pente cède avant le décrochage et avant la survitesse
-      const vs = s.vs - (s.vs - s.vs0) * m.state.flaps, reserve = (m.ias - (1.35 - 0.2 * m.state.throttle) * vs) / vs, fast = (m.ias - 0.94 * s.vne) / s.vne;
+      const fast = (m.ias - 0.94 * s.vne) / s.vne;
       let g = Math.min(this.gammaRef, clamp(reserve * 1.2, -0.28, 0.6));
       if (fast > 0) g = Math.max(g, Math.min(0.12, fast * 1.5));
       g = this.hold += clamp(g - this.hold, -0.18 * h, 0.18 * h);
@@ -151,10 +157,27 @@ export class FlightControls {
       n = clamp(n, 0.1, 0.5 * L.nMax);
     }
     n += sp > 0 ? sp * (L.nMax - 1) : -sp * (L.nMin - 1);
+    // manche tiré longtemps à basse vitesse : l'avion rend la main et prend la meilleure montée au lieu de s'accrocher
+    // à l'incidence maximale. Une boucle franche (manche à fond, nez haut) et l'arrondi près du sol restent libres.
+    if (sp > 0 && m.state.agl > 6) {
+      const w = smooth(0.4, 0.12, reserve) * upright * (1 - loop * smooth(0.35, 0.6, m.gamma)) * (1 - acro);
+      if (w > 0) { const top = turn + (V / 9.81) * L.gamma * clamp(clamp(reserve * 1.2, -0.12, 0.5) - m.gamma, -0.5, 0.35); if (n > top) n += (Math.max(top, 0.2) - n) * w; }
+    }
+    // aide à l'arrondi : train sorti et gaz réduits, la descente s'adoucit d'elle-même dans les derniers mètres (piste en pente
+    // comprise, car c'est la hauteur sol qui compte). Pousser sur le manche ou remettre les gaz l'annule.
+    const agl = m.state.agl;
+    if (this.lastAgl >= 0) this.closure += (clamp((this.lastAgl - agl) / h, -20, 20) - this.closure) * Math.min(1, h * 7);
+    this.lastAgl = agl;
+    if (agl < 14 && m.state.gear > 0.9 && m.state.throttle < 0.5 && sp > -0.12 && upright > 0.9) {
+      const over = this.closure - (0.8 + 0.38 * agl), under = this.closure - (0.15 + 0.16 * agl);
+      if (over > 0) n = Math.max(n, turn + (1.5 * over) / 9.81);
+      // manche tiré : l'avion se tient au ras de la piste au lieu de remonter puis de retomber lourdement
+      else if (sp > 0 && m.state.throttle < 0.3 && m.ias < 1.7 * s.vs) n = Math.min(n, Math.max(0.5, turn + (1.5 * under) / 9.81));
+    }
     const flapA = 1.5 * D * m.state.flaps;
     let aMax = L.alphaMax - flapA;
     if (m.state.agl < 8 && Math.abs(m.gamma) < 0.3) aMax = Math.min(aMax, m.alpha + this.strike - m.theta + m.state.agl * 0.8 * D);
-    const q = this._pitchRate(m, n, L.nMin, L.nMax, L.alphaMin, aMax);
+    const q = this._pitchRate(m, n, acro > 0.5 && L.nAcro ? L.nAcro : L.nMin, L.nMax, L.alphaMin, aMax);
     this._rates(m, q, -p * (0.45 + 0.55 * slow));
     if (autoRudder) this._yaw(m, -this.sy * L.slip, 1);
     else this.cmd.rudder = this.sy * this._rudderLimit(m) + clamp(0.5 * m.wy, -0.2, 0.2);

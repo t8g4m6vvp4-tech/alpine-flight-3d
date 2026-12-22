@@ -10,6 +10,7 @@
     "bake": "node tools/bake-world.mjs",
     "test": "node --test \"test/*.test.mjs\"",
     "shot": "flock /tmp/gpu.lock node tools/shot.mjs",
+    "playtest": "node tools/playtest.mjs",
     "icons": "node tools/make-icons.mjs",
     "test:pwa": "flock /tmp/gpu.lock node tools/test-pwa.mjs",
     "package": "node tools/package.mjs"

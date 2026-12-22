@@ -6,14 +6,14 @@ export const KEY_HELP = [
   ['Q / E (A / E en AZERTY)', 'Palonnier'],
   ['Maj / Ctrl ou Page haut / bas', 'Gaz + / −, tenir à 100 % : postcombustion'],
   ['B ou Espace', 'Frein (double appui : parking)'],
-  ['F', 'Volets'], ['G', 'Train'], ['V', 'Aérofreins'], ['C', 'Caméra'],
+  ['F', 'Volets'], ['G', 'Train'], ['V', 'Aérofreins'], ['T', 'Fumigènes (voltige)'], ['C', 'Caméra'],
   ['Tab', 'Instruments'], ['I', 'Moteur'], ['R (maintenir)', 'Réinitialiser'], ['P ou Échap', 'Pause'],
 ];
 const AXIS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   KeyQ: 'yl', KeyE: 'yr', ShiftLeft: 'more', ShiftRight: 'more', PageUp: 'more', ControlLeft: 'less', ControlRight: 'less', PageDown: 'less',
 };
-const ONCE = { KeyF: 'flaps', KeyG: 'gear', KeyV: 'airbrake', KeyC: 'camera', Tab: 'hud', KeyI: 'engine', KeyP: 'pause', Escape: 'pause' };
+const ONCE = { KeyF: 'flaps', KeyG: 'gear', KeyV: 'airbrake', KeyT: 'smoke', KeyC: 'camera', Tab: 'hud', KeyI: 'engine', KeyP: 'pause', Escape: 'pause' };
 const HOLD_RESET = 0.8;
 
 export class Keyboard {
@@ -31,7 +31,7 @@ export class Keyboard {
     if (!down) {
       this.down.delete(code);
       if ((code === 'KeyB' || code === 'Space') && this.brake) { this.brake = false; input.brakeUp(); }
-      if (code === 'KeyR') { if (this.resetT >= 0) input.toast('Maintenir R pour réinitialiser'); this.resetT = -1; }
+      if (code === 'KeyR') { if (this.resetT >= 0) input.toast('Maintiens R pour réinitialiser'); this.resetT = -1; }
       return;
     }
     if (!input.flying || input.editing || e.metaKey || e.altKey) return;

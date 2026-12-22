@@ -1,4 +1,5 @@
 import { QUALITY } from '../../core/Quality.js';
+import { BUILD } from '../../diag/journal.js';
 import { h, svg } from '../dom.js';
 import { ICON } from '../icons.js';
 import { button, iconButton, segmented, slider, toggle } from '../widgets.js';
@@ -74,6 +75,7 @@ export function settings(menu, params = {}) {
       sw('minimap', 'Mini-carte'),
       opt('Vecteur vitesse', 'Chasseur : montre où va réellement l’avion', toggle(menu.prefs.get('flightVector'), (v) => menu.prefs.set('flightVector', v), 'Vecteur vitesse')),
       sw('dayCycle', 'Cycle du jour', 'L’heure avance pendant le vol'),
+      sw('flightTips', 'Félicitations en vol', 'Figures, passages sous les ponts et beaux atterrissages'),
       opt('Aide de pilotage', 'Quatre conseils au prochain vol libre', button('Revoir', () => { menu.prefs.set('tutorialSeen', false); ctx.bus.emit('toast', { text: 'L’aide s’affichera au prochain vol', kind: 'info' }); })),
     ],
     data() {
@@ -82,6 +84,7 @@ export function settings(menu, params = {}) {
       return [
         opt('Réglages', 'Graphismes, commandes, son et derniers choix reviennent à leur valeur d’origine', danger('Réinitialiser', 'Réglages réinitialisés', () => { input?.disableGyro(); s.resetAll(); menu.prefs.reset(); ctx.bus.emit('ui:hudVisible', s.get('hud')); })),
         missions?.clearRecords && opt('Records', 'Efface les médailles et les meilleurs résultats', danger('Effacer', 'Records effacés', () => missions.clearRecords())),
+        opt('Version', BUILD, ctx.game.diag && button('Diagnostic', () => ctx.game.diag.open())),
       ];
     },
   };

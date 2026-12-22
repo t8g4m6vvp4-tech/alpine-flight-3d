@@ -79,9 +79,13 @@ try {
   ok(Math.abs(c.look.zoom - Math.log(2)) < 0.02, 'pincement', c.look.zoom.toFixed(3)); await up(5); await up(6); await tick(0.1);
 
   // 5. Boutons
+  ok(await page.evaluate(() => !window.__game.ctx.systems.input.occupiedRects().flaps), 'chasseur sans volets : pas de bouton');
+  const relaunch = (id) => page.evaluate((p) => { const g = window.__game; g.start({ aircraftId: p, start: { type: 'air', x: 0, y: 2500, z: 0, heading: 30 } }); }, id);
+  await relaunch('trainer'); await tick(0.1);
   const f0 = c.flaps; c = await tap('flaps'); const f1 = c.flaps; c = await tap('flaps'); const f2 = c.flaps; c = await tap('flaps');
   ok(f0 === 0 && f1 === 0.5 && f2 === 1 && c.flaps === 0, 'volets 3 crans');
-  const g0 = c.gearDown; c = await tap('gear'); ok(c.gearDown !== g0, 'train'); await tap('gear');
+  await relaunch('fighter'); c = await tick(0.1);
+  const g0 = await page.evaluate(() => window.__game.ctx.controls.gearDown); c = await tap('gear'); ok(c.gearDown !== g0, 'train'); await tap('gear');
   c = await tap('airbrake'); ok(c.airbrake === 1, 'aérofreins'); c = await tap('airbrake'); ok(c.airbrake === 0, 'aérofreins rentrés');
   c = await tap('camera'); ok(c.look.cam === 1, 'caméra');
   const [bx, by] = await at('brake');

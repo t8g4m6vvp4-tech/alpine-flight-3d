@@ -43,15 +43,15 @@ class Lesson {
   }
   step(h, s, a, b) {
     this.s = s; this.t += h; this.stepT += h; this.run.M.time = this.t;
-    if (s.onGround && this.k < 3) { toRunway(this.f, s.position.x, s.position.z, rel); this.axis = Math.max(this.axis, Math.abs(rel.cross)); if (Math.abs(rel.cross) > this.f.width / 2 + 12) { this.run.fail('Sortie de piste : gardez l’axe au palonnier'); return; } }
+    if (s.onGround && this.k < 3) { toRunway(this.f, s.position.x, s.position.z, rel); this.axis = Math.max(this.axis, Math.abs(rel.cross)); if (Math.abs(rel.cross) > this.f.width / 2 + 12) { this.run.fail('Sortie de piste : garde l’axe au palonnier'); return; } }
     const st = this.steps[this.k];
     if (st.gate) {
       const r = crossGate(st.gate, a, b, cross), i = this.gates.indexOf(st.gate);
-      if (r === HIT) { this.gatesHit++; this.run.field?.pass(i); this._next(); } else if (r === MISS && Math.hypot(b.x - st.gate.x, b.z - st.gate.z) < 700) { this.run.field?.miss(i); this.run.toast('Anneau manqué, continuez vers le suivant', 'info', 2); this._next(); }
+      if (r === HIT) { this.gatesHit++; this.run.field?.pass(i); this._next(); } else if (r === MISS && Math.hypot(b.x - st.gate.x, b.z - st.gate.z) < 700) { this.run.field?.miss(i); this.run.toast('Anneau manqué, continue vers le suivant', 'info', 2); this._next(); }
     } else if (st.done(this.stepT)) this._next();
     if (!this.run.over && this.t > 900) this.run.fail('Temps écoulé');
   }
-  stall(on) { if (on) { this.stalls++; this.run.toast('Décrochage : poussez sur le manche !', 'warn', 2.2); } }
+  stall(on) { if (on) { this.stalls++; this.run.toast('Décrochage : pousse sur le manche !', 'warn', 2.2); } }
 }
 
 /** Leçon 1 : décoller, monter, virer vers un anneau, stabiliser. */

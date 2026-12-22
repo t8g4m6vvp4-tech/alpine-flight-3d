@@ -2,6 +2,7 @@
 export const ALERTS = {
   stall: { text: 'DÉCROCHAGE', kind: 'crit' },
   terrain: { text: 'TERRAIN – REMONTE', kind: 'crit' },
+  bounds: { text: 'HORS CARTE – DEMI-TOUR', kind: 'warn' },
   gear: { text: 'TRAIN NON SORTI', kind: 'warn' },
   overspeed: { text: 'SURVITESSE', kind: 'warn' },
   overspeedFlaps: { text: 'SURVITESSE – VOLETS', kind: 'warn' },
@@ -14,6 +15,7 @@ export function pickAlerts(a, s, spec, out) {
   out.length = 0;
   if (a.stall) out.push('stall');
   if (a.terrain) out.push('terrain');
+  if (a.bounds) out.push('bounds');
   if (a.gear) out.push('gear');
   if (a.overspeed && out.length < 2) {
     const clean = s.ias <= spec.vne && !(spec.maxMach && s.mach > spec.maxMach);

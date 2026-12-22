@@ -1,7 +1,6 @@
-import { DataUtils } from 'three';
 import { halfTexture } from './atmosphere.js';
+import { toHalf as half } from './half.js';
 
-const half = DataUtils.toHalfFloat;
 const YOFF = 2000, NONE = -30000;
 
 /**
@@ -69,10 +68,9 @@ export class TerrainShadow {
           s = S[i0] * (1 - fr) + S[i1] * fr - drop;
           t = (fr < 0.5 ? D[i0] : D[i1]) + len;
         }
-        const y = h[id], w = w0 + t * 0.0055;
+        const y = h[id], w = w0 + t * 0.0055, o = id * 4 + ch, c = s - w - YOFF;
         if (y >= s) { S[id] = y; D[id] = 0; } else { S[id] = s; D[id] = t; }
-        const o = id * 4 + ch;
-        data[o] = half(Math.max(NONE, s - w - YOFF)); data[o + 1] = half(w);
+        data[o] = half(c > NONE ? c : NONE); data[o + 1] = half(w);
       }
     }
     if (this.k >= n) { this.k = -1; this.pending = true; this.tex.needsUpdate = true; }
@@ -84,14 +82,15 @@ export class TerrainShadow {
     this.slot ^= 1; this.mix = this.slot; this.pending = false;
   }
 
-  update(dt, dir, fade = 1.2) {
+  /** slots : ordonnanceur partagé (core/FrameSlots.js) ; sans lui, une tranche à chaque image. */
+  update(dt, dir, fade = 1.2, slots = null) {
     const L = this.last, jump = Math.hypot(dir.x - L.x, dir.y - L.y, dir.z - L.z);
     if (jump > 0.06) { this.force(dir); return; }
     if (this.pending) {
       const to = this.slot ? 0 : 1, d = dt / fade;
       this.mix = to ? Math.min(1, this.mix + d) : Math.max(0, this.mix - d);
       if (this.mix === to) { this.slot = to; this.pending = false; }
-    } else if (this.k >= 0) this._rows(Math.ceil(this.n / 10));
+    } else if (this.k >= 0) { if (!slots || slots.claim('ombres du relief')) this._rows(Math.ceil(this.n / 24)); }
     else if (jump > 0.0006) this._begin(dir);
   }
 }

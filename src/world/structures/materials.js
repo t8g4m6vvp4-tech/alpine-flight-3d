@@ -20,22 +20,22 @@ export function createBuildMaterial(tex) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTexArr = { value: tex }; sh.uniforms.uNight = atmos.uNight;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 aCol; attribute vec4 aMat; varying vec3 vTint; varying vec2 vTuv; flat varying vec3 vMat; varying highp vec3 vNw, vPw;`)
+      attribute vec4 aCol; attribute vec4 aMat; varying vec3 vTint; varying vec2 vTuv; varying vec3 vMat; varying highp vec3 vNw, vPw;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vTint = 2.0 * aCol.rgb * aCol.rgb; vTuv = uv; vMat = aMat.xyz * vec3(1.0, 1.0, 1.0 / 255.0); vNw = normal; vPw = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', /* glsl */`
       precision highp sampler2DArray;
-      uniform sampler2DArray uTexArr; varying vec3 vTint; varying vec2 vTuv; flat varying vec3 vMat; varying highp vec3 vNw, vPw;
+      uniform sampler2DArray uTexArr; varying vec3 vTint; varying vec2 vTuv; varying vec3 vMat; varying highp vec3 vNw, vPw;
       float sHash(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
       float gGlass;
       void main() {`)
       .replace('#include <map_fragment>', /* glsl */`
-      { vec4 t = texture(uTexArr, vec3(vTuv, vMat.x)); gGlass = t.a; vec3 a = t.rgb * t.rgb;
+      { vec4 t = texture(uTexArr, vec3(vTuv, floor(vMat.x + 0.5))); gGlass = t.a; vec3 a = t.rgb * t.rgb;
         diffuseColor.rgb = mix(a * vTint, a * 0.6, gGlass); diffuseColor.rgb *= 1.0 - 0.22 * uWetness * (1.0 - gGlass); }`)
       .replace('#include <emissivemap_fragment>', /* glsl */`
       { float on = uNight * uNight; totalEmissiveRadiance += diffuseColor.rgb * vMat.z * on * 1.6;
         if (gGlass > 0.02 && on > 0.01) {
-          vec2 q = vTuv * 4.0, fw = fwidth(q); float far = smoothstep(0.35, 1.1, max(fw.x, fw.y)), h = sHash(vec3(floor(q) + 0.5, vMat.y)), h2 = fract(h * 57.3), lit = mix(step(h, 0.36), 0.36, far);
+          vec2 q = vTuv * 4.0, fw = fwidth(q); float far = smoothstep(0.35, 1.1, max(fw.x, fw.y)), h = sHash(vec3(floor(q) + 0.5, floor(vMat.y + 0.5))), h2 = fract(h * 57.3), lit = mix(step(h, 0.36), 0.36, far);
           vec3 c = mix(vec3(1.0, 0.52, 0.2), vec3(1.0, 0.8, 0.52), h2); totalEmissiveRadiance += c * gGlass * lit * on * mix(0.5 + 0.7 * h2, 0.5, far); } }`)
       .replace('#include <aomap_fragment>', /* glsl */`
       if (gGlass > 0.02) { vec3 V = normalize(cameraPosition - vPw), N = normalize(vNw), R = reflect(-V, N); float F = 0.08 + 0.75 * pow(1.0 - clamp(abs(dot(V, N)), 0.0, 1.0), 4.0);
@@ -45,12 +45,12 @@ export function createBuildMaterial(tex) {
   m.customProgramCacheKey = () => 'structures'; return m;
 }
 
-/** Genres de sol (aKind.x). */
+/** Genres de sol (aK.x). Valeurs constantes par face : arrondies au besoin plutôt que « flat » (WebKit 286297 : perte de contexte avant iOS 18.5). */
 export const G = { RUNWAY: 0, GRASS: 1, TAXI: 2, APRON: 3, STREET: 4, STOP: 5, LINE: 6, PAVE: 7 };
 
 const GROUND_FRAGMENT = /* glsl */`
 precision highp sampler2DArray;
-uniform sampler2DArray uTexArr; varying highp vec4 vG; flat varying highp vec4 vK; varying highp vec3 vPw;
+uniform sampler2DArray uTexArr; varying highp vec4 vG; varying highp vec4 vK; varying highp vec3 vPw;
 float gGloss;
 float band(float x, float h, float f){ return clamp((min(x + 0.5 * f, h) - max(x - 0.5 * f, -h)) / f, 0.0, 1.0); }          // |x| < h, filtre boîte exact
 float edge(float d, float f){ return clamp(0.5 - d / f, 0.0, 1.0); }
@@ -79,7 +79,7 @@ vec4 ground(){
     m = max(m, band(e - 0.9, 0.6, f.x) * step(av, W));                                                                                // barre de seuil
     float th = band(e - 21.0, 15.0 * min(1.0, LL / 900.0 + 0.25), f.x);
     if (e < 40.0) m = max(m, th * dash(v + X, 2.0 * X / (floor(X / 1.8) - 0.5), X / (floor(X / 1.8) - 0.5), f.y) * step(av, X) * smoothstep(0.6, 0.9, av)); // touches de piano
-    float ny = e - 43.0; if (ny > -3.0 && ny < 17.0) { vec2 gx = vec2(dFdx(v), dFdx(u)) * sg, gy = vec2(dFdy(v), dFdy(u)) * sg; m = max(m, number(u < 0.0 ? vK.y : vK.z, vec2(r, ny), min(14.0, W * 0.85), gx, gy)); }
+    float ny = e - 43.0; if (ny > -3.0 && ny < 17.0) { vec2 gx = vec2(dFdx(v), dFdx(u)) * sg, gy = vec2(dFdy(v), dFdy(u)) * sg; m = max(m, number(floor((u < 0.0 ? vK.y : vK.z) + 0.5), vec2(r, ny), min(14.0, W * 0.85), gx, gy)); }
     m = max(m, band(av, LL > 1500.0 ? 0.45 : 0.25, f.y) * dash(e - 66.0, 50.0, 30.0, f.x) * step(66.0, e));                              // axe
     float aw = min(5.0, W * 0.24); m = max(m, band(e - aim, LL > 1500.0 ? 25.0 : 12.0, f.x) * band(av - W * 0.42, aw * 0.5, f.y));       // plots de visée
     if (rnd > 0.5) for (int i = 1; i <= 5; i++) { float D = float(i) * 150.0; if (abs(D - aim) < 80.0) continue; float nb = i <= 1 ? 3.0 : i <= 3 ? 2.0 : 1.0, q = av - 6.0; m = max(m, band(e - D, 11.25, f.x) * dash(q, 3.0, 1.8, f.y) * step(0.0, q) * step(q, nb * 3.0)); }
@@ -91,7 +91,7 @@ vec4 ground(){
     vec3 c = mix(vec3(0.112, 0.168, 0.045), vec3(0.165, 0.215, 0.068), st) * (0.7 + 0.35 * k + 0.5 * n);
     float wear = exp(-pow(v / 5.0, 2.0)) * smoothstep(20.0, 60.0, e) * (1.0 - smoothstep(110.0, 260.0, e)); c = mix(c, vec3(0.2, 0.165, 0.09) * (0.7 + 0.4 * k), wear * 0.5 * clamp(k * 1.6 - 0.9, 0.0, 1.0));
     float m = band(e - 4.0, 0.5, f.x) * step(av, W - 3.0) * dash(v + 60.0, 6.0, 4.0, f.y), ny = e - 12.0, sg = u < 0.0 ? 1.0 : -1.0;
-    if (ny > -3.0 && ny < 13.0) { vec2 gx = vec2(dFdx(v), dFdx(u)) * sg, gy = vec2(dFdy(v), dFdy(u)) * sg; m = max(m, number(u < 0.0 ? vK.y : vK.z, vec2(v * sg, ny), 10.0, gx, gy)); }
+    if (ny > -3.0 && ny < 13.0) { vec2 gx = vec2(dFdx(v), dFdx(u)) * sg, gy = vec2(dFdy(v), dFdy(u)) * sg; m = max(m, number(floor((u < 0.0 ? vK.y : vK.z) + 0.5), vec2(v * sg, ny), 10.0, gx, gy)); }
     c = mix(c, white * 0.95, m * 0.85); return vec4(c, clamp(0.5 - (av - W + 0.8 + 0.3 * wob) / max(1.6, f.y), 0.0, 1.0) * clamp(0.5 + (e - 0.8) / max(1.6, f.x), 0.0, 1.0) * 0.92);
   }
   if (kind < 2.5) { // voie de circulation : axe jaune, bords doubles
@@ -122,7 +122,7 @@ export function createGroundMaterial(tex) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTexArr = { value: tex };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      attribute highp vec4 aG; attribute highp vec4 aK; varying highp vec4 vG; flat varying highp vec4 vK; varying highp vec3 vPw; ${PULL_GLSL}`)
+      attribute highp vec4 aG; attribute highp vec4 aK; varying highp vec4 vG; varying highp vec4 vK; varying highp vec3 vPw; ${PULL_GLSL}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vG = aG; vK = aK; vPw = (modelMatrix * vec4(transformed, 1.0)).xyz;')
       .replace('#include <logdepthbuf_vertex>', '{ float d = length(mvPosition.xyz); pullDepth(mvPosition.xyz, 0.0004 + 0.006 * smoothstep(40.0, 2500.0, d) + min(d * 6e-7, 0.012)); }\n#include <logdepthbuf_vertex>');
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', `${GROUND_FRAGMENT}\nvoid main() {`)

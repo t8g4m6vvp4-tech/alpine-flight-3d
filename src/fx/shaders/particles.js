@@ -8,8 +8,8 @@ import { FRAG, OUT, VERT } from './common.js';
  */
 export const PARTICLE_VERT = VERT + /* glsl */`
 attribute vec4 i0, i1, i2, i3, i4, i5;
-varying vec2 vQ; varying vec2 vUv; // constants par quad : « flat » évite l'erreur d'interpolation sur le genre
-flat varying vec4 vC; flat varying vec4 vK; flat varying vec4 vFog; flat varying vec3 vL; flat varying vec3 vSun; flat varying vec3 vAmb; flat varying float vZ;
+varying vec2 vQ; varying vec2 vUv; // constants par quad ; pas de « flat » (WebKit 286297 : perte de contexte avant iOS 18.5)
+varying vec4 vC; varying vec4 vK; varying vec4 vFog; varying vec3 vL; varying vec3 vSun; varying vec3 vAmb; varying float vZ;
 void main(){
   float age = uFx - i3.x, s = age / max(i3.y, 1e-3);
   if (age < 0.0 || s >= 1.0 || i4.a <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -51,10 +51,10 @@ void main(){
 
 export const PARTICLE_FRAG = FRAG + /* glsl */`
 uniform sampler2D uPuff; uniform float uGlow;
-varying vec2 vQ; varying vec2 vUv; // constants par quad : « flat » évite l'erreur d'interpolation sur le genre
-flat varying vec4 vC; flat varying vec4 vK; flat varying vec4 vFog; flat varying vec3 vL; flat varying vec3 vSun; flat varying vec3 vAmb; flat varying float vZ;
+varying vec2 vQ; varying vec2 vUv; // constants par quad ; pas de « flat » (WebKit 286297 : perte de contexte avant iOS 18.5)
+varying vec4 vC; varying vec4 vK; varying vec4 vFog; varying vec3 vL; varying vec3 vSun; varying vec3 vAmb; varying float vZ;
 void main(){
-  float kind = vK.x, s = vK.y, r2 = dot(vQ, vQ), a = vC.a, o = 1.0;
+  float kind = floor(vK.x + 0.5), s = vK.y, r2 = dot(vQ, vQ), a = vC.a, o = 1.0;
   if (a < 0.002) discard;
   vec3 c = vC.rgb;
   float dz = sceneZ() - vZ;

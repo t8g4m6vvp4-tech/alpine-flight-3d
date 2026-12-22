@@ -54,10 +54,15 @@ export class Vegetation {
     this.#bake(); onProgress(0.45); await pause();
     this.grass = new Grass(ctx, this.uniforms.uVegWind); await pause();
     this.#texture(); this.#ranges();
-    const a = world.meta.airports[0]; await this.forest.prefill(a.x, a.z, (p) => onProgress(0.5 + 0.5 * p), pause); this.forest.allDirty = true;
+    const a = world.meta.airports[0]; await this.forest.prefill(a.x, a.z, (p) => onProgress(0.5 + 0.5 * p), pause, 60000); this._stale = true; // étalonnage seulement : settle() plante tout, une fois les constructions connues
     this._off = [ctx.bus.on('quality', (q) => this.applyQuality(q)), ctx.bus.on('spawn', () => this.#spawn())];
     this._restored = () => this.#bake(); ctx.canvas.addEventListener('webglcontextrestored', this._restored);
-    this.ready = true; this.update(0); onProgress(1);
+    this.ready = true; onProgress(1);
+  }
+  /** Peuplement complet par tranches, après les clearing() des constructions ; à défaut, update() le fait d'un bloc. */
+  async settle() {
+    if (!this.ready || !this._stale) return;
+    const c = this.#centre(); this._stale = false; this.forest.invalidate(); await this.forest.prefill(c.x, c.z, null, pause); this._last.copy(c); this.forest.allDirty = true; this.update(0);
   }
   #options(q) { const l = LOD[q.id] || LOD.high; return { distance: q.treeDistance, density: q.treeDensity, near0: l[0], near1: l[1] }; }
   #bake() { const g = this.near.geometry, n = g.instanceCount; g.instanceCount = 1; this.atlas.bake(g, this.uniforms, this.bounds); g.instanceCount = n; }
@@ -66,7 +71,7 @@ export class Vegetation {
   #texture() {
     this.trees?.dispose(); const F = this.forest, t = this.trees = new THREE.DataTexture(F.u32, TEX_W, F.rows, THREE.RGBAIntegerFormat, THREE.UnsignedIntType); t.internalFormat = 'RGBA32UI'; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.unpackAlignment = 4; t.onUpdate = () => { this._full = false; }; this.uniforms.uTrees.value = t; F.allDirty = true;
   }
-  applyQuality(q) { const F = this.forest; if (F.distance !== q.treeDistance || F.density !== q.treeDensity) { F.setup(this.#options(q)); this.placement.forget(); this.#texture(); this.#ranges(); this.#fill(); } }
+  applyQuality(q) { const F = this.forest; if (F.distance !== q.treeDistance || F.density !== q.treeDensity) { F.setup(this.#options(q)); this.placement.forget(); this.#texture(); this.#ranges(); this.#fill(); this.#upload(); } } // prête avant tout rendu de préchauffage
   /** Remplissage immédiat, masqué par le fondu de départ. */
   #fill() { const F = this.forest, c = this.#centre(); F.bulk = true; F.generate(c.x, c.z, 0, 0, 1e9); F.bulk = false; for (const L of F.layers) L.birth.fill(-10); F.nDirty = 0; F.allDirty = true; }
   #centre() { return this.ctx.aircraft ? this.ctx.aircraft.render.position : this.ctx.camera.position; }
@@ -87,12 +92,14 @@ export class Vegetation {
     const dx = c.x - this._last.x, dz = c.z - this._last.z; this._last.copy(c);
     if (Math.abs(dx) + Math.abs(dz) > 1500) { this._vel.set(0, 0, 0); this.#fillAt(c.x, c.z); } else if (dt > 0) { const k = Math.min(1, dt * 3); this._vel.x += (dx / dt - this._vel.x) * k; this._vel.z += (dz / dt - this._vel.z) * k; }
     // à grande vitesse la tranche s'étire ; deux garde-fous : nombre de nœuds et temps réel
-    const fast = Math.hypot(this._vel.x, this._vel.z), total = (BUDGET + (fast > 200 ? 0.25 : 0)) / F.cost; let left = total;
-    while (left > 60) { const part = Math.min(left, 260), rest = F.generate(c.x, c.z, this._vel.x, this._vel.z, part); left -= part - Math.max(0, rest); if (rest > 0 || performance.now() - t0 > 1) break; }
+    // une autre tranche lourde occupe déjà l'image : on se contente du strict nécessaire
+    const fast = Math.hypot(this._vel.x, this._vel.z), room = ctx.slots?.busy ? 0.4 : 1, total = (BUDGET + (fast > 200 ? 0.25 : 0)) * room / F.cost; let left = total;
+    while (left > 60) { const part = Math.min(left, 260), rest = F.generate(c.x, c.z, this._vel.x, this._vel.z, part); left -= part - Math.max(0, rest); if (rest > 0 || performance.now() - t0 > room) break; }
     this.#upload();
     this._m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this._f.setFromProjectionMatrix(this._m, cam.coordinateSystem, cam.reversedDepth);
     for (let i = 0; i < 6; i++) { const p = this._f.planes[i], P = this.planes; P[i * 4] = p.normal.x; P[i * 4 + 1] = p.normal.y; P[i * 4 + 2] = p.normal.z; P[i * 4 + 3] = p.constant; }
-    F.collect(c.x, c.y, c.z, this.planes, ctx.quality.shadows ? CAST : 0);
+    const reach = u.uRange.value.y = F.distance * (ctx.quality.adapt?.trees ?? 1); // portée réduite si l'appareil peine
+    F.collect(c.x, c.y, c.z, this.planes, ctx.quality.shadows ? CAST : 0, reach);
     this.#send(this.near, 'aTree', F.near, F.nNear, 1); this.#send(this.mid, 'aTree', F.mid, F.nMid, 1); this.#send(this.cast, 'aTree', F.cast, F.nCast, 1); this.#send(this.far, 'aChunk', F.chunks, F.nChunks, 2);
     this.grass.update(this.planes);
     const ms = performance.now() - t0; this.stats.ms = ms; if (ms > this.stats.max) this.stats.max = ms;

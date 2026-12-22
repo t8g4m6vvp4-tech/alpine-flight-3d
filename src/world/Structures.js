@@ -7,13 +7,15 @@
  */
 import * as THREE from 'three';
 import { assemble } from './structures/assemble.js';
-import { createTextureArray } from './structures/textures.js';
+import { createTextureArray, paintLayers } from './structures/textures.js';
 import { createBuildMaterial, createGroundMaterial } from './structures/materials.js';
 import { Lights } from './structures/lights.js';
 import { Wires } from './structures/wires.js';
 import { Movers } from './structures/movers.js';
 import { moverGeometry } from './structures/landmarks.js';
 import { Windsocks } from './structures/windsocks.js';
+import { releaseSource } from '../render/releaseSource.js';
+import { clearings } from './structures/clearings.js';
 
 /** Portée des détails et densité du trafic par préréglage. */
 const DETAIL = { eco: { near: 0.55, far: 0.6, cars: 0.35, shadow: false }, balanced: { near: 0.8, far: 0.85, cars: 0.7, shadow: true }, high: { near: 1, far: 1, cars: 1, shadow: true }, ultra: { near: 1.6, far: 1.25, cars: 1, shadow: true } };
@@ -24,8 +26,11 @@ export class Structures {
   async init(onProgress = () => {}) {
     const { ctx } = this, { scene, quality, renderer } = ctx, root = this.root = new THREE.Group(); root.name = 'structures'; root.matrixAutoUpdate = false;
     this.texture = await createTextureArray(renderer, quality.textureSize >= 1024 ? 512 : 256, quality.anisotropy, (p) => onProgress(p * 0.2));
+    this._source = releaseSource(this.texture, ctx.canvas, () => paintLayers(this.texture.image.width)); // 17 Mo rendus après l'envoi
     const d = await assemble(ctx.world, ctx.colliders, (p) => onProgress(0.2 + p * 0.75));
     this.build = createBuildMaterial(this.texture); this.ground = createGroundMaterial(this.texture); this.towns = d.towns; this.landmarks = d.landmarks; this.taxi = d.taxi;
+    ctx.world.paved = (x, z) => this.onTaxiway(x, z);
+    if (ctx.systems.vegetation?.clearing) clearings(ctx.world, ctx.colliders, d.towns, (x, z, r) => ctx.systems.vegetation.clearing(x, z, r));
     for (const z of d.zones) {
       const c = z.near, zone = { x: c.origin[0] + c.center[0], y: c.origin[1] + c.center[1], z: c.origin[2] + c.center[2], r: Math.max(c.radius, z.far?.radius || 0), nearDist: z.far ? z.nearDist : z.reach, reach: z.reach, paintReach: z.paintReach || 0, isNear: false };
       zone.near = this.#mesh(z.near, this.build, z.name, true); zone.far = z.far ? this.#mesh(z.far, this.build, z.name + ' (loin)', false) : null; zone.paint = z.paint ? this.#ground(z.paint, z.name) : null; this.zones.push(zone);
@@ -33,7 +38,7 @@ export class Structures {
     this.lights = new Lights(d.lights); this.wires = new Wires(d.wires); this.socks = new Windsocks(d.socks); root.add(this.lights.object, this.wires.object, this.socks.object);
     this.cars = new Movers('voitures', moverGeometry('car'), d.traffic.set, d.traffic.cars, { reach: 2600 }); this.movers = [this.cars]; root.add(this.cars.object, this.cars.headlights());
     if (d.ropes.cabins.length) this.movers.push(new Movers('cabines', moverGeometry('cabin'), d.ropes.set, d.ropes.cabins, { upright: true, reach: 5000 })); if (d.ropes.chairs.length) this.movers.push(new Movers('sieges', moverGeometry('chair'), d.ropes.set, d.ropes.chairs, { upright: true, reach: 2200 })); for (const m of this.movers) root.add(m.object);
-    scene.add(root); this.applyQuality(quality); this._off = ctx.bus.on('quality', (q) => this.applyQuality(q)); this.update(0); onProgress(1);
+    scene.add(root); this.applyQuality(quality); this._off = ctx.bus.on('quality', (q) => this.applyQuality(q)); await ctx.systems.vegetation?.settle?.(); this.update(0); onProgress(1);
   }
 
   #geometry(d) { const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(d.index, 1)); g.setAttribute('position', new THREE.BufferAttribute(d.position, 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...d.center), d.radius); return g; }
@@ -61,5 +66,5 @@ export class Structures {
   /** Vrai sur une voie de circulation revêtue (hors pistes et aires déjà connues de world.surfaceAt). */
   onTaxiway(x, z) { const T = this.taxi; for (let i = 0; i < T.length; i++) { const [ax, az, bx, bz, w] = T[i], ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))), dx = x - ax - ex * t, dz = z - az - ez * t; if (dx * dx + dz * dz < w * w) return true; } return false; }
 
-  dispose() { this._off?.(); this.ctx.scene.remove(this.root); this.root.traverse((o) => { o.geometry?.dispose(); }); for (const m of [this.build, this.ground, this.texture, this.lights.material, this.wires.material, this.socks.material, this.cars.lights.material, ...this.movers.map((q) => q.material)]) m.dispose(); for (const m of this.movers) m.uniforms.uPath.value.dispose(); }
+  dispose() { this._off?.(); this._source?.(); this.ctx.scene.remove(this.root); this.root.traverse((o) => { o.geometry?.dispose(); }); for (const m of [this.build, this.ground, this.texture, this.lights.material, this.wires.material, this.socks.material, this.cars.lights.material, ...this.movers.map((q) => q.material)]) m.dispose(); for (const m of this.movers) m.uniforms.uPath.value.dispose(); }
 }

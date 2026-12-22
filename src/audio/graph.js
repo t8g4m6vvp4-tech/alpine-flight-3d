@@ -8,12 +8,13 @@ const COMPACT = 256;                 // événements avant purge de la file d'au
 export class Param {
   constructor(ac, param, value, eps = 0.004, floor = 0.02) {
     this.ac = ac; this.p = param; this.target = value; this.eps = eps; this.floor = floor;
-    this.n = 0; this.settled = 0;
+    this.n = 0; this.settled = 0; this.hz = floor >= 100;
     param.value = value;
   }
   /** tau : constante de temps en s. Renvoie true si une commande a été envoyée. */
   set(v, tau = 0.05, force = false) {
     if (!(v === v)) return false;                                        // NaN : on garde l'ancienne valeur
+    if (this.hz) v = v < 10 ? 10 : v > 20000 ? 20000 : v;                // filtre : jamais hors de la bande audible
     const old = this.target;
     if (!force && Math.abs(v - old) <= this.eps * Math.max(Math.abs(old), this.floor) && !(v === 0 && old !== 0)) return false;
     if (v === old) return false;

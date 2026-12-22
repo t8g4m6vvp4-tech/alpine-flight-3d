@@ -56,6 +56,7 @@ export class WorldData {
     this.N = meta.res; this.cell = meta.size / meta.res; this.half = meta.size / 2;
     this.ON = meta.files.outerRes; this.outerSize = meta.files.outerSize; this.ocell = this.outerSize / this.ON; this.ohalf = this.outerSize / 2;
     this.detail = detailTile();
+    /** Revêtements ajoutés par les ouvrages, injectés après coup : (x, z) → bool. */ this.paved = null;
     this._q = { edge: 0, k: 0, t: 0 }; this._n = { x: 0, y: 0, z: 0 };
   }
 
@@ -159,6 +160,7 @@ export class WorldData {
       if (Math.abs(u) <= r.length / 2 && Math.abs(v) <= r.width / 2) return r.surface;
       const ex = x - r.ap.x, ez = z - r.ap.z; if (Math.abs(ex * r.s - ez * r.c) <= r.ap.d / 2 && Math.abs(ex * r.c + ez * r.s) <= r.ap.w / 2) return 'asphalt';
     }
+    if (this.paved?.(x, z)) return 'asphalt';
     if (this.waterHeightAt(x, z) > -Infinity) return 'water';
     if (this.roadEdgeAt(x, z) < 0) return 'asphalt';
     const N = this.N, u = (x + this.half) / this.cell, v = (z + this.half) / this.cell, m = this.splat;

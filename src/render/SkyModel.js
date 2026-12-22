@@ -1,7 +1,8 @@
-import { DataUtils } from 'three';
+import { halfArray } from './half.js';
+import { heavy } from '../core/workers/pool.js';
 import { ALTS, DIP, LUT_H, LUT_W, SUN_ELEV, buildScattering, transmittance } from './scattering.js';
 
-const half = DataUtils.toHalfFloat, DEG = Math.PI / 180;
+const DEG = Math.PI / 180;
 const NOON_SUN = [4.7, 4.5, 4.2];     // éclairement direct visé à midi (unités three)
 const SKY_GAIN = 1.4;                 // ciel relevé d'un demi-diaphragme, comme un tirage photo équilibré
 const SLICE = LUT_W * LUT_H * 4, NS = SUN_ELEV.length;
@@ -16,7 +17,7 @@ export const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); retur
  */
 export class SkyModel {
   constructor() {
-    this.lut = new Float32Array(SLICE);
+    this.lut = new Float32Array(SLICE); this.bits = new Uint32Array(this.lut.buffer);
     this.mieTint = [1, 1, 1];
     this.gain = 1;
     this.ambSky = [0, 0, 0]; this.horizon = [0, 0, 0]; this.sunward = [0, 0, 0];
@@ -33,7 +34,8 @@ export class SkyModel {
   }
 
   async init(pause) {
-    const { data, mieTint } = await buildScattering(pause);
+    let made = null; try { made = await heavy('scattering'); } catch { /* calculé ici */ }
+    const { data, mieTint } = made || await buildScattering(pause);
     this.table = data; this.tints = mieTint;
     const t = transmittance(2.5, Math.sin(62 * DEG), this._t);
     this.E0 = NOON_SUN.map((e, c) => e / t[c]);
@@ -112,12 +114,12 @@ export class SkyModel {
         const k = i * 4;
         const r = lut[k] * mieK + grey * cr + n0, gg = lut[k + 1] * mieK + grey * cg + n1, b = lut[k + 2] * mieK + grey * cb + n2, m = lut[k + 3] * mieK;
         lut[k] = r; lut[k + 1] = gg; lut[k + 2] = b; lut[k + 3] = m;
-        dst[k] = half(r); dst[k + 1] = half(gg); dst[k + 2] = half(b); dst[k + 3] = half(m);
         const w = weights[i], mm = m * 0.0796;
         eR += w * (r + mm * mt[0]); eG += w * (gg + mm * mt[1]); eB += w * (b + mm * mt[2]);
         if (j === 11) { hz[0] += r + mm * mt[0]; hz[1] += gg + mm * mt[1]; hz[2] += b + mm * mt[2]; hw++; if (x === 0) { sw[0] = r + m * 0.6 * mt[0]; sw[1] = gg + m * 0.6 * mt[1]; sw[2] = b + m * 0.6 * mt[2]; } }
       }
     }
+    halfArray(this.bits, dst, SLICE);
     for (let c = 0; c < 3; c++) hz[c] /= hw;
     this.ambSky[0] = eR; this.ambSky[1] = eG; this.ambSky[2] = eB;
   }

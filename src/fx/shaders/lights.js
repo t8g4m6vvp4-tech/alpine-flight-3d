@@ -8,7 +8,7 @@ import { FRAG, VERT } from './common.js';
 export const LIGHT_VERT = VERT + /* glsl */`
 attribute vec4 i0, i1, i2, i3;
 varying vec3 vRel; varying float vZ;
-flat varying vec4 vPos; flat varying vec4 vDir; flat varying vec4 vCol; flat varying vec3 vGround; flat varying vec3 vBase;
+varying vec4 vPos; varying vec4 vDir; varying vec4 vCol; varying vec3 vGround; varying vec3 vBase;
 void main(){
   vec3 d = i1.xyz, X = normalize(cross(abs(d.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0), d)), Y = cross(d, X), p; // repère direct : sens des faces conservé
   float R = i2.w; bool spot = i0.w < 0.5;
@@ -29,7 +29,7 @@ void main(){
 
 export const LIGHT_FRAG = FRAG + /* glsl */`
 varying vec3 vRel; varying float vZ;
-flat varying vec4 vPos; flat varying vec4 vDir; flat varying vec4 vCol; flat varying vec3 vGround; flat varying vec3 vBase;
+varying vec4 vPos; varying vec4 vDir; varying vec4 vCol; varying vec3 vGround; varying vec3 vBase;
 void main(){
   float z = uPass > 0.5 ? sceneZ() : vZ;
   if (z > 2e4) discard;

@@ -25,7 +25,7 @@ export const HUD_CSS = `
 .h-nav.mis{--c:#ffb547}
 .h-al{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:3px}
 .h-al span{display:none;padding:8px 15px;border-radius:10px;font-size:16px;font-weight:800;letter-spacing:.03em;white-space:nowrap}.h-al span.on{display:block}
-.h-al .crit{background:#e5342b;color:#fff;animation:h-blink .5s steps(1) infinite alternate}.h-al .warn{background:#ffb547;color:#1a1204}
+.h-al .crit{background:#e5342b;color:#fff;animation:h-blink .5s steps(1) infinite alternate}.h-al .warn{background:#ffb547;color:#1a1204!important}
 @keyframes h-blink{0%{opacity:1}100%{opacity:.72}}
 .h-cd{position:absolute;left:50%;top:38%;margin-left:-80px;width:160px;text-align:center;font-size:76px;font-weight:800;opacity:0;text-shadow:0 2px 18px rgba(0,0,0,.5)}.h-cd.on{opacity:1}
 .h-fps{position:absolute;left:calc(var(--sal,0px) + 8px);top:calc(var(--sat,0px) + 134px);display:none;font-size:11px;font-weight:600;white-space:nowrap;padding:4px 7px;border-radius:9px;background:rgba(9,17,27,.56)}.h-fps.on{display:block}

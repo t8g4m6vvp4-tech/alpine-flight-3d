@@ -7,7 +7,7 @@ const MAX = 480, LIFE = 420;
 const DECAL_VERT = VERT + /* glsl */`
 uniform float uHead;
 attribute vec4 i0, i1, i2, i3;
-varying vec3 vQ; flat varying float vSpot; varying vec3 vLight; varying vec4 vFog; varying vec2 vW;
+varying vec3 vQ; varying float vSpot; varying vec3 vLight; varying vec4 vFog; varying vec2 vW;
 void main(){
   float age = uFx - i3.x, y = position.y;
   if (i2.w <= 0.0 || age > ${LIFE.toFixed(1)}) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -25,7 +25,7 @@ void main(){
 }`;
 
 const DECAL_FRAG = HEAD + /* glsl */`
-varying vec3 vQ; flat varying float vSpot; varying vec3 vLight; varying vec4 vFog; varying vec2 vW;
+varying vec3 vQ; varying float vSpot; varying vec3 vLight; varying vec4 vFog; varying vec2 vW;
 void main(){
   vec4 n = texture2D(uNoise, vW * 0.35), m = texture2D(uNoise, vW * 0.09);
   float a = vSpot > 0.5

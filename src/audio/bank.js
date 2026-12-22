@@ -2,6 +2,7 @@ import { PROFILES } from './profiles.js';
 import * as L from './loops.js';
 import * as S from './oneshots.js';
 import { toPeak } from './dsp.js';
+import { AUDIO_CHUNK, heavy } from '../core/workers/pool.js';
 
 const HI = 44100, LO = 22050;
 const list = [];
@@ -76,12 +77,13 @@ shot('warn', LO, () => mono(S.chime(LO, 0.6, [[0, 466, 0.07, 1], [0.13, 466, 0.0
 
 export const SOUNDS = list;
 
-/** Synthèse complète, en rendant la main au navigateur entre les sons (≤ ~12 ms par tranche). */
+/** Synthèse complète : dans les workers si possible, sinon ici en rendant la main au navigateur entre les sons (≤ ~12 ms par tranche). */
 export async function buildBank(ac, onProgress) {
   const bank = new Map();
-  let t = performance.now();
+  let t = performance.now(), part = null;
   for (let i = 0; i < list.length; i++) {
-    const d = list[i], o = d.make(), b = ac.createBuffer(o.ch.length, o.ch[0].length, d.sr);
+    if (i % AUDIO_CHUNK === 0) { try { part = await heavy('audio', { from: i, to: i + AUDIO_CHUNK }); } catch { part = null; } }
+    const d = list[i], o = part?.[i % AUDIO_CHUNK] || d.make(), b = ac.createBuffer(o.ch.length, o.ch[0].length, d.sr);
     for (let c = 0; c < o.ch.length; c++) b.getChannelData(c).set(o.ch[c]);
     bank.set(d.name, { buffer: b, loop: d.loop, rpm: o.rpm || 0 });
     if (performance.now() - t > 12) { onProgress?.((i + 1) / list.length); await new Promise((r) => setTimeout(r, 0)); t = performance.now(); }

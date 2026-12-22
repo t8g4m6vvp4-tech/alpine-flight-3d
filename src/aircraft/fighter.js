@@ -155,6 +155,7 @@ export function buildFighter(spec, ctx, texSize) {
       morphMesh = noz.meshes.detail;
       const g = morphMesh.geometry, d = new Float32Array(pOpen.pos.length); for (let i = 0; i < d.length; i++) d[i] = pClosed.pos[i] - pOpen.pos[i];
       g.morphAttributes.position = [new THREE.BufferAttribute(d, 3)]; g.morphTargetsRelative = true; morphMesh.updateMorphTargets();
+      morphMesh.material = morphMesh.material.clone(); // matériau à part : partagé, three changerait de programme deux fois par image
     },
     animate(dt, s, c) {
       const el = -s.elevator * 0.34, ro = s.aileron * 0.36;

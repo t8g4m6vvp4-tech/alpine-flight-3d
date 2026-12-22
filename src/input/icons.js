@@ -5,6 +5,7 @@ export const ICONS = {
   flaps: i('<path d="M2.5 11.2c3-3.3 8.4-3.9 12.6-1.2-4 1.9-8.5 2.2-12.6 1.2Z"/><path class="afi-flap" d="M16.6 10.6 21.5 12"/>'),
   gear: i('<path d="M12 3.5v9.2M7.2 3.5h9.6M12 8.6 8 3.5"/><circle cx="12" cy="16.6" r="3.9"/><circle cx="12" cy="16.6" r=".9"/>'),
   airbrake: i('<path d="M2.5 15.5h19"/><path d="M8 15.5 12.4 6M13 15.5 17.4 6"/><path d="M3 9.5h4M3 6h6"/>'),
+  smoke: i('<path d="M21 6.5 14.8 9l6.2 2.5"/><path d="M14 9c-3 0-3.4 2.6-5.6 2.6S5.6 9.4 3 10.4M14 9c-2 1.6-2 6-5 6.6-2.4.4-3.6-.8-6 .8"/>'),
   camera: i('<path d="M3.5 8.2h3.3l1.5-2.4h7.4l1.5 2.4h3.3v10.4h-17z"/><circle cx="12" cy="13" r="3.2"/>'),
   reset: i('<path d="M5.2 9.2A7.6 7.6 0 1 1 4.4 13"/><path d="M4.6 4.8v4.6h4.6"/>'),
   pause: i('<path d="M9 6v12M15 6v12" stroke-width="2.2"/>'),

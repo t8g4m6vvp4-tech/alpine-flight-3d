@@ -142,3 +142,15 @@ test('système complet : vols enchaînés, valeurs finies, aucun nœud perdu', a
   assert.ok(Math.abs(ac.live.nodes - settled) < 14, `nœuds ${settled} → ${ac.live.nodes}`);
   sys.dispose();
 });
+test('iOS : horloge audio figée alors que l’état est « running » → suspension puis reprise', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { Mixer } = await import('../src/audio/Mixer.js');
+  const ac = fakeContext(), calls = [], set = { ...DEFAULTS };
+  ac.suspend = async () => { calls.push('suspend'); ac.state = 'suspended'; }; ac.resume = async () => { calls.push('resume'); ac.state = 'running'; };
+  const m = new Mixer({ get: (k) => set[k], onChange: () => () => {} }, ac); m.offline = false;
+  m._probe(); ac.currentTime += 0.4; t.mock.timers.tick(400); t.mock.timers.tick(400);
+  assert.deepEqual(calls, [], 'horloge vivante : rien à faire');
+  m.unlock(); t.mock.timers.tick(400); assert.deepEqual(calls, ['suspend']);
+  t.mock.timers.tick(300); assert.deepEqual(calls, ['suspend', 'resume']); assert.equal(m.probing, 0);
+  m._probe(); m.hidden = true; t.mock.timers.tick(800); assert.equal(calls.length, 2, 'app masquée : on n’insiste pas');
+});

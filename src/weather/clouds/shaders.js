@@ -38,7 +38,7 @@ ${CLOUD_DENSITY}
 ${DEPTH_PARS}
 ${RAY_PARS}
 uniform sampler2D uDepth, uBlue;
-uniform float uFrame, uMaxDist, uPixel;
+uniform float uFrame, uMaxDist, uPixel, uSteps; // uSteps ≤ STEPS : allégement sans recompiler
 uniform vec4 uBolt;        // éclair : position, intensité
 uniform vec2 uGain;        // soleil, ambiance
 
@@ -77,7 +77,7 @@ void main(){
 
   // Pas géométriques : fins près de la caméra, larges au loin.
   const float A = 700.0;
-  float growth = log((t1 + A) / (t0 + A)) / (float(STEPS) * 0.8);
+  float growth = log((t1 + A) / (t0 + A)) / (uSteps * 0.8);
   growth = max(growth, 45.0 / (t0 + A));
   vec2 px = gl_FragCoord.xy;
   float jitter = fract(texelFetch(uBlue, ivec2(px) & 63, 0).r + uFrame * 0.61803399);
@@ -96,16 +96,17 @@ void main(){
   int inside = 0;                               // > 0 : pas fins, un nuage est proche
   bool hit = false;                             // la surface a été trouvée : pas courts, croissants en profondeur
   vec3 L = vec3(0.0);
+  int steps = int(uSteps);
   for (int i = 0; i < STEPS; i++) {
-    if (t >= t1 || T < 0.012) break;
+    if (i >= steps || t >= t1 || T < 0.012) break;
     float ds = growth * (t + A);
-    bool fine = inside > 0 && i < STEPS * 7 / 8;
+    bool fine = inside > 0 && i < steps * 7 / 8;
     vec3 p = ro + rd * t;
     float h, k = cloudCoverage(p, h), d = 0.0;
     float foot = max(t * uPixel, step * 0.1), l1 = clamp(log2(foot / BASE_TEXEL), 0.0, 3.0), l2 = clamp(log2(foot / DETAIL_TEXEL) - 0.6, 0.0, 5.0);
     if (k > 0.0) d = cloudMargin(p, k, l1);
     if (d <= 0.0) { inside--; hit = false; last = fine ? ds * 0.5 : ds * 1.3; t += last; continue; }
-    if (!fine && inside <= 0 && i < STEPS * 3 / 4) {   // première rencontre : revient en arrière puis affine
+    if (!fine && inside <= 0 && i < steps * 3 / 4) {   // première rencontre : revient en arrière puis affine
       inside = 3; t = max(t - ds * 0.85, front); last = 0.0; continue;
     }
     inside = 3;

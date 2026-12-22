@@ -39,7 +39,7 @@ export class EnvMap {
         float a = uRough * uRough, a2 = a * a, ws = 0.0; vec3 s = vec3(0.0);
         for (int i = 0; i < 40; i++) {
           float x = (float(i) + 0.5) / 40.0, ph = float(i) * 2.39996323;
-          float ct = sqrt((1.0 - x) / (1.0 + (a2 - 1.0) * x)), st = sqrt(1.0 - ct * ct);
+          float ct = sqrt((1.0 - x) / (1.0 + (a2 - 1.0) * x)), st = sqrt(max(1.0 - ct * ct, 0.0));
           vec3 H = T * (cos(ph) * st) + B * (sin(ph) * st) + N * ct, L = 2.0 * ct * H - N;
           float w = max(dot(N, L), 0.0); s += env(L) * w; ws += w;
         }
@@ -85,6 +85,8 @@ export class EnvMap {
 
   renderAll() { if (!this.rt) return; for (let l = 0; l < this.rt.texture.mipmaps.length; l++) this._level(l); this.lod = -1; this.dirty = false; }
   request() { this.dirty = true; }
+  /** Reste-t-il un niveau à redessiner ? */
+  get pending() { return !!this.rt && (this.dirty || this.lod >= 0); }
   /** Au plus un niveau (6 petites faces) par image. */
   step() {
     if (!this.rt) return;

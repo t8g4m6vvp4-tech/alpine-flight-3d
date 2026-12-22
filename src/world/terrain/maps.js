@@ -33,6 +33,8 @@ function detailNormals(t) {
   }
   return o;
 }
+/** Recalcul des cartes de normales (contexte WebGL restauré). */
+export const rebuildNormals = (world, outer) => (outer ? normals(world.O, world.ON, world.ocell, null, () => {}) : normals(world.H, world.N, world.cell, world.amp, () => {}));
 export async function buildMaps(world, aniso, onProgress = () => {}) {
   const N = world.N, n = await normals(world.H, N, world.cell, world.amp, (p) => onProgress(p * 0.8));
   const o = await normals(world.O, world.ON, world.ocell, null, (p) => onProgress(0.8 + p * 0.2));

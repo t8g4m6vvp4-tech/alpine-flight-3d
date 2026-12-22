@@ -1,5 +1,5 @@
 /** Cible de navigation courante : objectif de mission, aérodrome choisi sur la carte, ou aérodrome le plus proche. */
-import { approach, attitude, bearing, glideAngle, landingReverse, nearestAirport, runwayEnd } from './nav.js';
+import { approach, attitude, bearing, glideAngle, landingReverse, nearestAirport, oneWay, runwayEnd } from './nav.js';
 
 const AUTO_RANGE = 16000;
 
@@ -34,7 +34,7 @@ export class Guidance {
     if (!a) { this.visible = this.mission; return this; }
     let rw = a.runways[0], rd = Infinity;
     for (const r of a.runways) { const d = (r.x - p.x) ** 2 + (r.z - p.z) ** 2; if (d < rd) { rd = d; rw = r; } }
-    const rev = landingReverse(rw, p.x, p.z, this.end?.rw === rw ? this.reverse : null);
+    const rev = landingReverse(rw, p.x, p.z, this.end?.rw === rw ? this.reverse : null, oneWay(a));
     if (this.end?.rw !== rw || rev !== this.reverse) { this.reverse = rev; this.end = runwayEnd(rw, rev, this._end); this.end.rw = rw; this.slope = glideAngle(a); this.label = `${a.type === 'airport' ? a.icao : a.name} · piste ${this.end.name}`; }
     this.track(p);
     if (!this.mission) {

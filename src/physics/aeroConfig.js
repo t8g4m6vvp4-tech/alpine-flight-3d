@@ -74,7 +74,7 @@ function fighter() {
   pair(s, 1.7, { y: 0.45, z: -3.55, S: 5, chord: 1.2, a: 2.5, inc: 0, as: 27 * D, ds: 4 * D, cd0: 0.007, k: 0.18, cdw: 0.4, el: 0.24 });
   s.push({ x: 0, y: 2.0, z: 4.9, S: 9, chord: 3, a: 2.3, as: 24 * D, ds: 4 * D, cd0: 0.007, k: 0.2, cdw: 0.4, rud: -0.2, vertical: true });
   return {
-    surfaces: s, gearDrag: 1.1, airbrakeDrag: 2.6, flapDrag: 0, buffetAlpha: 19 * D, spin: { cm: 0.16, tail: 0, fin: 0.3, plate: 0.95, shield: 0.8 }, downwash: 0, aspect: 2.54,
+    surfaces: s, gearDrag: 1.1, airbrakeDrag: 4.4, flapDrag: 0, buffetAlpha: 19 * D, spin: { cm: 0.16, tail: 0, fin: 0.3, plate: 0.95, shield: 0.8 }, downwash: 0, aspect: 2.54,
     bodies: [
       { y: 0, z: -5, side: 6, top: 5, kl: 0.5, cdc: 0.7 }, { y: 0, z: 3, side: 8, top: 4, kl: 0.4, cdc: 0.8 },
     ],

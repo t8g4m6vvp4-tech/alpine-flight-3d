@@ -35,9 +35,16 @@ export function runwayEnd(rw, reverse, out = {}) {
   return out;
 }
 
-/** Sens d'atterrissage : toujours en montée sur une piste très pentue, sinon celui dont l'avion est le plus proche. */
-export function landingReverse(rw, x, z, previous = null) {
+/**
+ * Terrain de montagne à sens unique : une extrémité bute sur le relief (10 à 25° de pente dans l'axe). On se pose vers
+ * la montagne dans le sens préférentiel, on décolle vers la vallée.
+ */
+export const oneWay = (airport) => airport.type !== 'airport';
+
+/** Sens d'atterrissage : en montée sur une piste très pentue, préférentiel si `single`, sinon le plus proche de l'avion. */
+export function landingReverse(rw, x, z, previous = null, single = false) {
   if (Math.abs(rw.slope || 0) > 0.05) return rw.slope < 0;
+  if (single) return false;
   const along = (x - rw.x) * Math.sin(rw.heading * D) - (z - rw.z) * Math.cos(rw.heading * D);
   if (previous !== null && Math.abs(along) < rw.length / 2 + 400) return previous;   // pas de bascule en passant la piste
   return along > 0;
@@ -116,7 +123,7 @@ export function airStart(world, place) {
 /** Longueur de piste confortable au décollage et à l'atterrissage (m). */
 export const RUNWAY_NEED = { trainer: 450, aero: 400, fighter: 1150 };
 
-/** Départ sur piste : dans le sens de la descente quand la pente est forte (altiport). */
+/** Départ sur piste : vers la vallée sur les terrains à sens unique. */
 export const runwayStart = (airport, index = 0) => ({
-  type: 'runway', airportId: airport.id, runwayIndex: index, reverse: (airport.runways[index].slope || 0) > 0.05,
+  type: 'runway', airportId: airport.id, runwayIndex: index, reverse: Math.abs(airport.runways[index].slope || 0) > 0.05 ? airport.runways[index].slope > 0 : oneWay(airport),
 });

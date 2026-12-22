@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
-import { evalAlerts } from '../audio/Alerts.js';
+import { evalAlerts, lowFlight } from '../audio/Alerts.js';
+import { PROFILES } from '../audio/profiles.js';
 import { addStyle, h, makeProbe, readInsets } from './dom.js';
 import { HUD_CSS } from './hudStyles.js';
 import { BALL, TAPE_H, drawBall, drawTape, sizeCanvas } from './hudCanvas.js';
@@ -24,9 +25,9 @@ export class Hud {
     this.shown = new Map();
     this.picked = [];
     this.marks = [{ on: false, heading: 0, kind: 'target' }, ...ctx.world.meta.airports.map(() => ({ on: false, heading: 0, kind: 'field' }))];
-    this.profile = { kind: 'piston' };
+    this.profile = PROFILES.trainer;
     this.heightAt = (x, z) => Math.max(ctx.world.heightAt(x, z), ctx.world.waterHeightAt?.(x, z) ?? -Infinity);
-    this.t = this.slow = 0; this.drawn = { pitch: 999, roll: 0, hdg: 999, loc: 0, glide: 0, ap: false };
+    this.t = this.slow = 0; this.lowT = false; this.drawn = { pitch: 999, roll: 0, hdg: 999, loc: 0, glide: 0, ap: false };
     this.fps = { n: 0, t: 0, value: 0, ms: 0 };
     this.visible = false; this.tapeW = 0;
   }
@@ -65,9 +66,7 @@ export class Hud {
   }
 
   _spawn() {
-    const jet = this.ctx.aircraft.spec.engine?.type === 'jet';
-    // sans « stallHorn », l'alerte visuelle signale le décrochage lui-même ; l'approche se lit à la vitesse, en ambre
-    this.profile.kind = jet ? 'jet' : 'piston'; 
+    this.profile = PROFILES[this.ctx.aircraft.id];       // mêmes seuils que le klaxon : bandeau et son vont ensemble
     for (const k in this.alerts) this.alerts[k] = k === 'closest' ? 0 : false;
     this.t = this.slow = 0; this.drawn.pitch = this.drawn.hdg = 999;
   }
@@ -102,7 +101,7 @@ export class Hud {
     const p = a.render.position, s = a.state, g = this.guidance;
     g.attitude(a.render.quaternion);
     this.t -= dt; this.slow -= dt;
-    if (this.slow <= 0) { this.slow = SLOW_DT; g.update(p); this._marks(p); }
+    if (this.slow <= 0) { this.slow = SLOW_DT; this.lowT = lowFlight(ctx); g.update(p); this._marks(p); }
     else g.track(p);
     this._draw();
     this._vector(a);
@@ -182,7 +181,8 @@ export class Hud {
     }
     this._mission(ctx.mission);
     // alertes
-    evalAlerts(this.alerts, s, spec, this.profile, c, this.heightAt);
+    evalAlerts(this.alerts, s, spec, this.profile, c, this.heightAt, this.lowT);
+    this.alerts.bounds = !!ctx.outside;
     pickAlerts(this.alerts, s, spec, this.picked);
     for (const id in ALERTS) this._class(`al_${id}`, 'on', this.picked.includes(id));
   }

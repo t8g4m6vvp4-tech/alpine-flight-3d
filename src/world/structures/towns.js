@@ -78,6 +78,9 @@ export function layoutTown(world, avoid, t) {
       }
     }
   }
+  // rues sans riverain et sans issue : élaguées de proche en proche
+  const k0 = (p) => `${Math.round(p[0])},${Math.round(p[1])}`, ends = (s) => [k0(s.pts[0]), k0(s.pts[s.pts.length - 1])], built = new Set(streets.filter((s) => buildings.some((b) => s.pts.some((p) => Math.hypot(p[0] - b.f.x, p[1] - b.f.z) < s.w + 24))));
+  for (let cut = true; cut;) { cut = false; const deg = new Map(); for (const s of streets) for (const e of ends(s)) deg.set(e, (deg.get(e) || 0) + 1); for (let i = streets.length - 1; i >= 0; i--) if (!built.has(streets[i]) && ends(streets[i]).some((e) => deg.get(e) < 2)) { fronts.splice(fronts.indexOf(streets[i]), 1); streets.splice(i, 1); cut = true; } }
   // éclairage public
   const lamps = []; for (const s of fronts) { let acc = r() * 30, sd = 1; for (let i = 1; i < s.pts.length; i++) { const a = s.pts[i - 1], b = s.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; acc += L; if (acc > (city ? 46 : small ? 40 : 42)) { acc = 0; sd = -sd; const x = b[0] - ((b[1] - a[1]) / L) * (s.w + 0.8) * sd, z = b[1] + ((b[0] - a[0]) / L) * (s.w + 0.8) * sd; if (Math.hypot(x - t.x, z - t.z) < R * 1.05 && !avoid.onFlat(x, z, 10) && !avoid.wet(x, z)) lamps.push([x, H0(x, z), z]); } } }
   return { town: t, streets, buildings, lamps };

@@ -42,7 +42,7 @@ export class VolumetricClouds {
     this.march = pass(MARCH_FRAG, {
       ...atmos, ...ray, uMap: { value: mapTexture }, uVolume: { value: vol }, uBlue: { value: blue }, uDepth: { value: null },
       uLayer: { value: new THREE.Vector4() }, uShape: { value: new THREE.Vector4() }, uDrift: { value: new THREE.Vector2() },
-      uFrame: { value: 0 }, uMaxDist: { value: 42000 }, uPixel: { value: 0.003 }, uBolt: { value: new THREE.Vector4() }, uGain: { value: new THREE.Vector2(0.185, 0.37) },
+      uFrame: { value: 0 }, uSteps: { value: 40 }, uMaxDist: { value: 42000 }, uPixel: { value: 0.003 }, uBolt: { value: new THREE.Vector4() }, uGain: { value: new THREE.Vector2(0.185, 0.37) },
     }, { STEPS: 40, LIGHT_STEPS: 4 });
     this.temporal = pass(TEMPORAL_FRAG, {
       ...ray, uCurrent: { value: null }, uMeta: { value: null }, uHistory: { value: null }, uHistoryMeta: { value: null },
@@ -147,6 +147,7 @@ export class VolumetricClouds {
     if (this.lastPos.distanceToSquared(camera.position) > 250 * 250) this.valid = false;
 
     const m = this.march.uniforms, t = this.temporal.uniforms, f = this.resolve.uniforms;
+    m.uSteps.value = Math.max(12, Math.round(this.march.defines.STEPS * (this.ctx.quality.adapt?.clouds ?? 1)));
     m.uDepth.value = depth; f.uDepth.value = depth;
     m.uFrame.value = this.frame = (this.frame + 1) % 1024;
     m.uPixel.value = (2 / pe[5] / this.low.y);

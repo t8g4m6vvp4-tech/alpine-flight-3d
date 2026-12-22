@@ -59,7 +59,8 @@ export class Placement {
     // résultat du dernier slot() accepté
     this.x = 0; this.y = 0; this.z = 0; this.h = 0; this.species = 0; this.bits = 0;
     this._q = { edge: 0, k: 0, t: 0 }; this._m = new Float32Array(8); this._e = new Float32Array(3);
-    this.clearings = []; this.flags = new Uint8Array(FN * FN); this.fcell = world.size / FN;
+    // zones déclarées, chaînées par case de la grille des drapeaux : la requête ne lit que sa case
+    this.clearings = []; this.clearHead = new Int32Array(FN * FN).fill(-1); this.clearNext = []; this.clearItem = []; this.flags = new Uint8Array(FN * FN); this.fcell = world.size / FN;
     this.#runways(); this.#bridges(); this.#barren();
     for (const f of world.meta.waterfalls || []) this.clear(f.x, f.z, 22 + f.width);
     // mémo des nœuds pour les collisions
@@ -91,8 +92,12 @@ export class Placement {
     }
   }
   /** Zone sans végétation (bâtiment, pylône…). À déclarer avant l'apparition du joueur. */
-  clear(x, z, r) { this.clearings.push(x, z, r); this.#flag(x - r, z - r, x + r, z + r, F_CLEAR); if (this.mi) this.forget(); }
-  forget() { this.mi.fill(0x7fffffff); }
+  clear(x, z, r) {
+    const id = this.clearings.length, { half } = this.world, c = this.fcell, a = (v) => Math.max(0, Math.min(FN - 1, Math.floor((v + half) / c))), m = r + 8; this.clearings.push(x, z, r);
+    for (let j = a(z - m); j <= a(z + m); j++) for (let i = a(x - m); i <= a(x + m); i++) { const k = j * FN + i; this.flags[k] |= F_CLEAR; this.clearNext.push(this.clearHead[k]); this.clearItem.push(id); this.clearHead[k] = this.clearNext.length - 1; }
+    this.staleHits = true;
+  }
+  forget() { this.mi.fill(0x7fffffff); this.staleHits = false; }
 
   cellEmpty(cx, cz) { const n = this.bn, x = cx + n / 2, z = cz + n / 2; return x >= 0 && z >= 0 && x < n && z < n && this.empty[z * n + x] === 1; }
 
@@ -170,7 +175,10 @@ export class Placement {
         if (v < pt) { sp = alt < 900 ? (u1 < 0.7 ? 3 : 0) : alt < 1450 ? (u1 < 0.5 ? 0 : u1 < 0.7 ? 3 : 2) : u1 < 0.55 ? 2 : 4; scale = (0.8 + 0.15 * u3) * (1 - 0.5 * smooth(1350, 1880, alt)); }
         else if (v < pt + pb && alt < 2250) { sp = alt > 1550 && u1 < 0.4 ? 4 : 5; scale = sp === 4 ? 0.55 : 1; }
       }
-      if (m[4] > 0.22) { if (sp === 5 || m[4] > 0.6 || u2 < 0.7) sp = -1; }
+      // berges : aulnes et buissons serrés, par bouquets, au-dessus de la grève
+      if (sp < 0 && m[6] > 0.1 && m[6] < 0.5 && m[4] < 0.25 && alt < 1700 && rk < 0.5) { const v = pick / smooth(-0.55, 0.35, patch); if (v < 0.3) { sp = v < 0.1 ? (alt > 1100 ? 0 : 3) : 5; scale = sp === 5 ? 1.4 : 0.5 + 0.2 * u3; } }
+      // jardins et arbres de rue : les emprises bâties sont déclarées à part (clear)
+      if (m[4] > 0.22) { sp = pick < 0.075 ? (u1 < 0.72 ? 3 : u1 < 0.86 ? 0 : 5) : -1; scale = sp === 5 ? 1.2 : 0.42 + 0.24 * u3; }
       if (sp < 0) { const pr = 0.0012 + 0.07 * m[5] + 0.035 * smooth(0.15, 0.4, rockM) * (1 - smooth(0.6, 0.8, rockM)) + 0.012 * smooth(1500, 2000, alt); if (pick > 1 - pr && m[3] < 0.3 && m[4] < 0.1) { sp = 6; scale = 0.5 + 1.1 * u3 * u3; } else return false; }
     }
     const hq = Math.max(3, Math.min(255, Math.round((HMIN[sp] + HVAR[sp] * (0.5 * u2 + 0.5 * u3)) * scale / H_UNIT))), h = hq * H_UNIT, R = h * CROWN[sp];
@@ -179,7 +187,7 @@ export class Placement {
     if (w.rivers.query(x, z, q).edge < 3.1 + Math.min(2, R * 0.3)) return false;
     const y = Math.fround(w.heightAt(x, z) - (sp === 6 ? h * 0.22 : 0.15 + 0.008 * h)), lake = w.lakeAt(x, z); if (lake && y < w.meta.lakes[lake - 1].level + 0.4) return false;
     const c = this.fcell, fx = Math.floor((x + w.half) / c), fz = Math.floor((z + w.half) / c);
-    const fl = fx >= 0 && fz >= 0 && fx < FN && fz < FN ? this.flags[fz * FN + fx] : F_FLAT | F_BRIDGE; if (fl !== 0 && this.#blocked(fl, x, z, y + h, R)) return false; // hors carte : toujours vérifier
+    const fl = fx >= 0 && fz >= 0 && fx < FN && fz < FN ? this.flags[fz * FN + fx] : F_FLAT | F_BRIDGE; if (fl !== 0 && this.#blocked(fl, x, z, y + h, R, fz * FN + fx)) return false; // hors carte : toujours vérifier
     this.x = Math.fround(x); this.y = y; this.z = Math.fround(z); this.h = h; this.species = sp;
     const tint = Math.max(0, Math.min(127, Math.round(127 * (0.5 + 0.55 * mid + 0.25 * fine + 0.62 * (u1 * 7 % 1 - 0.5)))));
     this.bits = (sp | (hq << 3) | (tint << 11) | (((r >>> 20) & 63) << 18) | ((n * 256 / SLOTS | 0) << 24)) >>> 0;
@@ -191,7 +199,7 @@ export class Placement {
     if (u >= 0 && v >= 0 && u < w.N && v < w.N) return w.H[v * w.N + u];
     const a = Math.max(0, Math.min(w.ON - 1, Math.round((x + w.ohalf) / w.ocell))), b = Math.max(0, Math.min(w.ON - 1, Math.round((z + w.ohalf) / w.ocell))); return w.O[b * w.ON + a];
   }
-  #blocked(fl, x, z, top, R) {
+  #blocked(fl, x, z, top, R, cell) {
     if (fl & F_FLAT) {
       for (let i = 0; i < this.flats.length; i++) { const f = this.flats[i], dx = x - f.x, dz = z - f.z, u = dx * f.s - dz * f.c, v = dx * f.c + dz * f.s; if (Math.abs(u) < f.half && v > -f.left && v < f.right) return true; }
       for (let i = 0; i < this.ways.length; i++) {
@@ -200,12 +208,13 @@ export class Placement {
       }
     }
     if (fl & F_BRIDGE) for (let i = 0; i < this.bridges.length; i++) { const b = this.bridges[i], t = sat(((x - b.ax) * b.ex + (z - b.az) * b.ez) / (b.ex * b.ex + b.ez * b.ez)), dx = b.ax + b.ex * t - x, dz = b.az + b.ez * t - z, D = b.w + R; if (dx * dx + dz * dz < D * D && top > b.ay + b.ey * t - 5) return true; }
-    if (fl & F_CLEAR) for (let i = 0; i < this.clearings.length; i += 3) { const dx = x - this.clearings[i], dz = z - this.clearings[i + 1], D = this.clearings[i + 2] + R * 0.6; if (dx * dx + dz * dz < D * D) return true; }
+    if (fl & F_CLEAR) for (let k = this.clearHead[cell]; k >= 0; k = this.clearNext[k]) { const i = this.clearItem[k], dx = x - this.clearings[i], dz = z - this.clearings[i + 1], D = this.clearings[i + 2] + R * 0.6; if (dx * dx + dz * dz < D * D) return true; }
     return false;
   }
 
   /** Sphère (p, r) contre les houppiers et troncs affichables à la densité courante. */
   hit(px, py, pz, r) {
+    if (this.staleHits) this.forget();
     const gi = Math.floor(px / STEP), gj = Math.floor(pz / STEP), { mi, mj, ms, mt } = this, lim = this.density * SLOTS;
     for (let j = gj - 1; j <= gj + 1; j++) for (let i = gi - 1; i <= gi + 1; i++) {
       const k = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) & (this.M - 1), o = k * 5;

@@ -18,7 +18,7 @@ export class LowLevel {
     const M = this.run.M;
     M.phase = 'countdown'; M.progress.total = 0;        // le HUD montre alors le score plutôt que les repères
     this.run.field?.setCourse(this.gates, this.c); this._aim();
-    this.run.objective(`Suivez la vallée sous ${this.limit} m du sol`);
+    this.run.objective(`Suis la vallée sous ${this.limit} m du sol`);
   }
   _aim() { const g = this.gates[this.i]; this.run.field?.setActive(this.i); this.run.target(g.x, g.y, g.z, this.i === this.gates.length - 1 ? 'Arrivée' : `Repère ${this.i + 1}`); }
   step(h, s, a, b) {
@@ -40,11 +40,11 @@ export class LowLevel {
     }
     this.min = Math.min(this.min, agl);
     // dépassement : avertissement, puis échec
-    if (inside) { this.high = Math.max(0, this.high - 2 * h); if (this.warned && !this.high) { this.warned = false; run.objective(`Suivez la vallée sous ${this.limit} m du sol`); } }
+    if (inside) { this.high = Math.max(0, this.high - 2 * h); if (this.warned && !this.high) { this.warned = false; run.objective(`Suis la vallée sous ${this.limit} m du sol`); } }
     else {
       this.high += h;
-      if (!this.warned && this.high > 0.6) { this.warned = true; run.objective(side >= this.corridor ? 'Revenez au-dessus de la vallée !' : `Trop haut : redescendez sous ${this.limit} m !`); run.toast(side >= this.corridor ? 'Hors du couloir' : 'Trop haut', 'warn', 1.5); }
-      if (this.high > TOLERANCE) { run.fail(side >= this.corridor ? 'Vous avez quitté la vallée' : 'Repéré : trop haut trop longtemps'); return; }
+      if (!this.warned && this.high > 0.6) { this.warned = true; run.objective(side >= this.corridor ? 'Reviens au-dessus de la vallée !' : `Trop haut : redescends sous ${this.limit} m !`); run.toast(side >= this.corridor ? 'Hors du couloir' : 'Trop haut', 'warn', 1.5); }
+      if (this.high > TOLERANCE) { run.fail(side >= this.corridor ? 'Tu as quitté la vallée' : 'Repéré : trop haut trop longtemps'); return; }
     }
     // un repère contourné ne bloque pas la suite : il est dépassé dès que l'avion a progressé au-delà
     const g = this.gates[this.i], r = crossGate(g, a, b, cross), end = this.i === this.gates.length - 1;
