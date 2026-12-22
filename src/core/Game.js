@@ -103,7 +103,7 @@ export class Game {
     patchScene(ctx.scene);
     this.onProgress(0.92, 'Compilation des effets…');
     for (const v of this._visuals.values()) v.group.visible = true;
-    try { await ctx.renderer.compileAsync(ctx.scene, ctx.camera); } catch (e) { console.warn(e); }
+    try { await (ctx.systems.post?.compileAsync ? ctx.systems.post.compileAsync(ctx.scene, ctx.camera) : ctx.renderer.compileAsync(ctx.scene, ctx.camera)); } catch (e) { console.warn(e); }
     for (const v of this._visuals.values()) v.group.visible = false;
     this.onProgress(1, 'Prêt');
     this.setState('menu');
