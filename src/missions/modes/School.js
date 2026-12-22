@@ -17,10 +17,10 @@ class Lesson {
   takeoffSteps() {
     const { spec } = this.run, vr = Math.round(spec.vr * 3.6);
     return [
-      { text: 'Poussez la manette des gaz à fond', done: () => this.run.ctx.controls.throttle > 0.85 },
-      { text: `Gardez l’axe au palonnier jusqu’à ${vr} km/h`, done: () => this.s.ias > spec.vr * 0.97 || this.air() },
-      { text: 'Tirez doucement sur le manche pour décoller', done: () => this.air() && this.s.agl > 6 },
-      { text: 'Montez dans l’axe, manche presque au neutre', done: () => this.s.agl > 90 },
+      { text: 'Pousse la manette des gaz à fond', done: () => this.run.ctx.controls.throttle > 0.85 },
+      { text: `Garde l’axe au palonnier jusqu’à ${vr} km/h`, done: () => this.s.ias > spec.vr * 0.97 || this.air() },
+      { text: 'Tire doucement sur le manche pour décoller', done: () => this.air() && this.s.agl > 6 },
+      { text: 'Monte dans l’axe, manche presque au neutre', done: () => this.s.agl > 90 },
     ];
   }
   air() { return !this.s.onGround; }
@@ -63,9 +63,9 @@ export class TakeoffLesson extends Lesson {
     this.gates = [mk(p, left(25)), mk(q, left(45))];
     let still = 0;
     this.steps = [...this.takeoffSteps(),
-      { text: 'Inclinez doucement à gauche vers l’anneau', gate: this.gates[0], label: 'Anneau 1' },
-      { text: 'Continuez vers le second anneau, à la même hauteur', gate: this.gates[1], label: 'Anneau 2' },
-      { text: 'Remettez les ailes à plat et relâchez le manche', enter: () => { still = 0; }, done: (t) => { const s = this.s; still = Math.abs(s.rollDeg) < 6 && Math.abs(s.verticalSpeed) < 3.5 ? still + 1 / 120 : 0; return still > 3 || t > 25; } }];
+      { text: 'Incline doucement à gauche vers l’anneau', gate: this.gates[0], label: 'Anneau 1' },
+      { text: 'Continue vers le second anneau, à la même hauteur', gate: this.gates[1], label: 'Anneau 2' },
+      { text: 'Remets les ailes à plat et relâche le manche', enter: () => { still = 0; }, done: (t) => { const s = this.s; still = Math.abs(s.rollDeg) < 6 && Math.abs(s.verticalSpeed) < 3.5 ? still + 1 / 120 : 0; return still > 3 || t > 25; } }];
   }
   finish() {
     const axis = 250 * (1 - clamp((this.axis - 1.5) / 14, 0, 1)), rings = 150 * this.gatesHit, stall = 200 * Math.max(0, 1 - this.stalls / 2), pace = 250 * (1 - clamp((this.t - 125) / 160, 0, 1));
@@ -85,15 +85,15 @@ export class CircuitLesson extends Lesson {
     this.gates = this.c.gates; this.judge = new LandingJudge(this.f, this.c.aim, run.spec);
     const g = this.gates, c = run.ctx.controls, t = fromRunway(this.f, this.c.aim), touch = { ...t, y: this.f.y };
     this.steps = [...this.takeoffSteps(),
-      { text: 'Montez droit devant jusqu’au premier anneau', gate: g[0], label: 'Montée' },
-      { text: 'Virez à gauche : vent traversier', gate: g[1], label: 'Vent traversier' },
-      { text: 'Encore à gauche : longez la piste en sens inverse, à hauteur constante', gate: g[2], label: 'Vent arrière' },
-      { text: 'Réduisez les gaz de moitié', done: (d) => c.throttle < 0.62 || d > 12 },
-      { text: 'Poursuivez la vent arrière jusqu’à l’anneau', gate: g[3], label: 'Fin de vent arrière' },
-      { text: 'Virez à gauche en étape de base et sortez les volets', gate: g[4], label: 'Étape de base' },
-      { text: 'Dernier virage : alignez-vous sur la piste', gate: g[5], label: 'Finale' },
-      { text: 'Visez la cible, puis coupez les gaz et arrondissez au ras du sol', point: touch, label: 'Piste', enter: () => run.field?.setLanding([], touch, this.f), done: () => this.judge.touched },
-      { text: 'Freinez jusqu’à l’arrêt complet', point: touch, label: 'Piste', done: () => this.judge.stopped }];
+      { text: 'Monte droit devant jusqu’au premier anneau', gate: g[0], label: 'Montée' },
+      { text: 'Vire à gauche : vent traversier', gate: g[1], label: 'Vent traversier' },
+      { text: 'Encore à gauche : longe la piste en sens inverse, à hauteur constante', gate: g[2], label: 'Vent arrière' },
+      { text: 'Réduis les gaz de moitié', done: (d) => c.throttle < 0.62 || d > 12 },
+      { text: 'Poursuis la vent arrière jusqu’à l’anneau', gate: g[3], label: 'Fin de vent arrière' },
+      { text: 'Vire à gauche en étape de base et sors les volets', gate: g[4], label: 'Étape de base' },
+      { text: 'Dernier virage : aligne-toi sur la piste', gate: g[5], label: 'Finale' },
+      { text: 'Vise la cible, puis coupe les gaz et arrondis au ras du sol', point: touch, label: 'Piste', enter: () => run.field?.setLanding([], touch, this.f), done: () => this.judge.touched },
+      { text: 'Freine jusqu’à l’arrêt complet', point: touch, label: 'Piste', done: () => this.judge.stopped }];
   }
   step(h, s, a, b) {
     this.judge.step(h, s);
