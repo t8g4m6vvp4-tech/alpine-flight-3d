@@ -9,7 +9,7 @@ export const PREFS = {
   flightVector: true,         // vecteur vitesse du chasseur
 };
 export class Prefs {
-  constructor(storage = globalThis.localStorage) {
+  constructor(storage = safeStorage()) {
     this.storage = storage; this.data = structuredClone(PREFS);
     try {
       const saved = JSON.parse(storage?.getItem(KEY) || '{}') || {};
@@ -20,3 +20,6 @@ export class Prefs {
   set(k, v) { this.data[k] = v; try { this.storage?.setItem(KEY, JSON.stringify(this.data)); } catch { /* ignoré */ } }
   reset() { this.data = structuredClone(PREFS); try { this.storage?.removeItem(KEY); } catch { /* ignoré */ } }
 }
+
+/** Lire `localStorage` lève une exception dans une iframe en bac à sable. */
+function safeStorage() { try { return globalThis.localStorage || null; } catch { return null; } }

@@ -21,7 +21,7 @@ Pour éviter les sorties involontaires en vol, l'**Accès guidé** d'iOS (Régla
 
 Le site compilé est dans `dist/`, ou dans `release/alpine-flight-3d-web.zip`. Tous les chemins sont relatifs : il fonctionne à la racine d'un domaine comme dans un sous-dossier. Le mode hors connexion exige **HTTPS** (ou `localhost`).
 
-**GitHub Pages.** Pousse le dépôt sur la branche `main`, puis choisis *Settings › Pages › Source : GitHub Actions*. Le fichier `.github/workflows/pages.yml` compile et publie à chaque envoi, à l'adresse `https://<compte>.github.io/<dépôt>/`.
+**GitHub Pages.** `npm run build` puis `tools/publish-pages.sh` : `dist/` est envoyé sur la branche `gh-pages`, servie à `https://<compte>.github.io/<dépôt>/`.
 
 **Netlify Drop.** Décompresse `alpine-flight-3d-web.zip` et dépose le dossier sur <https://app.netlify.com/drop>.
 
