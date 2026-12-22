@@ -1,0 +1,23 @@
+/** Ordre d'initialisation et de mise à jour. Import dynamique : un module en échec est isolé et signalé. */
+export const REGISTRY = [
+  ['perf', () => import('../core/Performance.js'), 'Performance'],
+  ['pwa', () => import('../pwa/Lifecycle.js'), 'Lifecycle'],
+  ['input', () => import('../input/InputSystem.js'), 'InputSystem'],
+  ['weather', () => import('../weather/WeatherSystem.js'), 'WeatherSystem'],
+  ['lighting', () => import('../render/Lighting.js'), 'Lighting'],
+  ['sky', () => import('../render/Sky.js'), 'Sky'],
+  ['terrain', () => import('../world/TerrainRenderer.js'), 'TerrainRenderer'],
+  ['water', () => import('../world/Water.js'), 'Water'],
+  ['vegetation', () => import('../world/Vegetation.js'), 'Vegetation'],
+  ['structures', () => import('../world/Structures.js'), 'Structures'],
+  ['clouds', () => import('../weather/Clouds.js'), 'Clouds'],
+  ['precipitation', () => import('../weather/Precipitation.js'), 'Precipitation'],
+  ['camera', () => import('../camera/CameraRig.js'), 'CameraRig'],
+  ['fx', () => import('../fx/FxSystem.js'), 'FxSystem'],
+  ['audio', () => import('../audio/AudioSystem.js'), 'AudioSystem'],
+  ['missions', () => import('../missions/MissionSystem.js'), 'MissionSystem'],
+  ['hud', () => import('../ui/Hud.js'), 'Hud'],
+  ['minimap', () => import('../ui/Minimap.js'), 'Minimap'],
+  ['menu', () => import('../ui/Menu.js'), 'Menu'],
+  ['post', () => import('../render/PostFX.js'), 'PostFX'],
+];

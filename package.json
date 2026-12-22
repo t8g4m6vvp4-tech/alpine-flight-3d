@@ -1,0 +1,16 @@
+{
+  "name": "alpine-flight-3d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "bake": "node tools/bake-world.mjs",
+    "test": "node --test test/",
+    "shot": "flock /tmp/gpu.lock node tools/shot.mjs"
+  },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "playwright-core": "*", "vite": "*" }
+}
