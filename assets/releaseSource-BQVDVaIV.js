@@ -1,0 +1,1 @@
+function e(e,t,n){let r=()=>{e.image.data&&(e.image.data=null,e.source.dataReady=!1)},i=async()=>{if(e.image.data)return;let t=await n();e.image.data=t,e.source.dataReady=!0,e.needsUpdate=!0};return e.onUpdate=r,t.addEventListener(`webglcontextrestored`,i),()=>t.removeEventListener(`webglcontextrestored`,i)}export{e as t};

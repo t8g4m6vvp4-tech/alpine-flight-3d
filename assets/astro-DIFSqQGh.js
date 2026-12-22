@@ -1,0 +1,1 @@
+var e=45.5*Math.PI/180,t=13.5,n=19.5*Math.PI/180,r=6*Math.PI/180,i=172*Math.PI/180;function a(t,n,r){let i=Math.sin(e),a=Math.cos(e),o=Math.sin(n),s=Math.cos(n),c=Math.cos(t);return r.x=-s*Math.sin(t),r.y=i*o+a*s*c,r.z=-(a*o-i*s*c),r}var o=e=>(e-t)*Math.PI/12,s=(e,t)=>a(o(e),n,t),c=(e,t)=>a(o(e)+i,r,t);export{c as n,s as r,o as t};
