@@ -71,7 +71,7 @@ const VERT_COMMON = (body) => (sh) => {
 const LEAF_LIGHT = /* glsl */`
 { vec3 V = normalize(cameraPosition - vWPos); float back = pow(clamp(dot(-V, uSunDir), 0.0, 1.0), 4.0), wrap = clamp(0.35 - 0.65 * dot(wNor, uSunDir), 0.0, 1.0);
   reflectedLight.directDiffuse *= mix(0.55, 1.0, leafAO);
-  reflectedLight.directDiffuse += leafy * diffuseColor.rgb * vec3(1.15, 1.1, 0.65) * uSunColor * terrainShadow(vWPos) * (0.035 + 0.3 * back) * wrap * leafAO;
+  reflectedLight.directDiffuse += leafy * diffuseColor.rgb * vec3(1.15, 1.1, 0.65) * uSunColor * sunVisibility(vWPos) * (0.035 + 0.3 * back) * wrap * leafAO;
   reflectedLight.indirectDiffuse *= mix(0.3, 1.0, leafAO); }
 `;
 

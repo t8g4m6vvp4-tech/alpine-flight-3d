@@ -175,7 +175,7 @@ void main(){
   float amount = next ? mix(1.15, 2.8, dash) * (0.88 + 0.12 * sin(uClock * 5.0)) : st > 3.5 && st < 5.5 ? 2.6 : st > 6.5 ? 2.0 : st > 5.5 ? 1.0 : st > 1.5 ? mix(0.5, 1.1, dash) : mix(0.22, 0.6, dash);
   vec3 base = mix(vec3(0.75), vec3(0.06, 0.07, 0.09), dash);
   if (vState.w > 0.5 && st < 3.5) { base = mix(vec3(0.02), vec3(0.95), dash); c = mix(c, vec3(1.0, 0.85, 0.6), 0.55); }  // arrivée : damier clair
-  vec3 lit = base / 3.14159 * (uSunColor * terrainShadow(vWorld) * max(dot(n, uSunDir), 0.0) + mix(uAmbGround, uAmbSky, n.y * 0.5 + 0.5));
+  vec3 lit = base / 3.14159 * (uSunColor * sunVisibility(vWorld) * max(dot(n, uSunDir), 0.0) + mix(uAmbGround, uAmbSky, n.y * 0.5 + 0.5));
   float lum = 0.55 + 0.45 * clamp(1.0 - uNight, 0.0, 1.0);
   gl_FragColor = vec4(applyAtmos(lit * 0.7 + c * amount * lum * 1.6, vWorld), 1.0);
   #include <tonemapping_fragment>

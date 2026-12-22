@@ -25,7 +25,7 @@ export class Windsocks {
       fragmentShader: /* glsl */`
       precision highp float; ${ATMOS_PARS} varying float vT; varying highp vec3 vW; varying vec3 vN;
       void main(){ vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), c = mod(floor(vT * 4.999), 2.0) < 0.5 ? vec3(0.8, 0.13, 0.025) : vec3(0.78);
-        float d = dot(n, uSunDir); vec3 l = uSunColor * terrainShadow(vW) * (max(d, 0.0) + 0.35 * max(-d, 0.0)) + mix(uAmbGround, uAmbSky, n.y * 0.5 + 0.5);
+        float d = dot(n, uSunDir); vec3 l = uSunColor * sunVisibility(vW) * (max(d, 0.0) + 0.35 * max(-d, 0.0)) + mix(uAmbGround, uAmbSky, n.y * 0.5 + 0.5);
         gl_FragColor = vec4(applyAtmos(c / 3.14159 * l + c * uNight * 0.25, vW), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

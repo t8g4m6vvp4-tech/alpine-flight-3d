@@ -27,6 +27,7 @@ export const DEFAULTS = {
   hud: true,
   minimap: true,
   units: 'metric',
+  flightTips: true,           // félicitations discrètes en vol libre
   // son
   volume: 0.8,
   engineVolume: 1.0,

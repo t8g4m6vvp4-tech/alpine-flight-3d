@@ -45,7 +45,7 @@ export const MISSIONS = [
   // ---- école ----
   {
     id: 'ecole-decollage', category: 'ecole', mode: 'takeoff', icon: '🛫', title: 'Premier décollage',
-    description: 'Gaz, axe, rotation, montée : un moniteur vous accompagne pas à pas depuis la grande piste de Valmont.',
+    description: 'Gaz, axe, rotation, montée : un moniteur t’accompagne pas à pas depuis la grande piste de Valmont.',
     aircraft: ['trainer'], difficulty: 1, unit: 'score', medals: { gold: 850, silver: 650, bronze: 400 },
     weather: 'clear', time: 9, setup: (w) => ({ start: runway('valmont'), circuit: circuit(w, 'valmont', {}) }),
   },
@@ -58,13 +58,13 @@ export const MISSIONS = [
   // ---- courses en montagne ----
   {
     id: 'course-viaducs', category: 'course', mode: 'race', icon: '🌉', title: 'Sous les viaducs',
-    description: 'Descendez les gorges de la Sereine depuis le lac et passez sous le grand pont suspendu, puis sous le viaduc des Gorges.',
+    description: 'Descends les gorges de la Sereine depuis le lac et passe sous le grand pont suspendu, puis sous le viaduc des Gorges.',
     aircraft: ['trainer'], difficulty: 1, unit: 'time', medals: { gold: 240, silver: 260, bronze: 305 },
     weather: 'clear', time: 10.5, setup: course('viaducs'),
   },
   {
     id: 'course-canyon', category: 'course', mode: 'race', icon: '🏜️', title: 'Grand canyon de l’Ourse',
-    description: 'Dix-sept kilomètres de virages entre deux parois de trois cents mètres. Gardez de la vitesse, mais pas trop.',
+    description: 'Dix-sept kilomètres de virages entre deux parois de trois cents mètres. Garde de la vitesse, mais pas trop.',
     aircraft: ['aero'], difficulty: 2, unit: 'time', medals: { gold: 194, silver: 225, bronze: 285 },
     weather: 'clear', time: 16.5, setup: course('canyon'),
   },
@@ -96,26 +96,26 @@ export const MISSIONS = [
   // ---- vol rasant ----
   {
     id: 'rase-arvane', category: 'rase', mode: 'low', icon: '🌾', title: 'Au ras de l’Arvane',
-    description: 'Suivez la rivière sous 80 mètres. Plus vous volez bas, plus les points s’accumulent.',
+    description: 'Suis la rivière sous 80 mètres. Plus tu voles bas, plus les points s’accumulent.',
     aircraft: ['trainer', 'aero'], difficulty: 2, unit: 'score', medals: { gold: 740, silver: 610, bronze: 400 },
     weather: 'clear', time: 7.6, full: 20, limit: 80, corridor: 260, setup: course('arvane'),
   },
   {
     id: 'rase-vallee', category: 'rase', mode: 'low', icon: '📡', title: 'Sous les radars',
-    description: 'En chasseur, descendez la haute vallée sans jamais dépasser 160 mètres au-dessus du sol. Au-delà, vous êtes repéré.',
+    description: 'En chasseur, descends la haute vallée sans jamais dépasser 160 mètres au-dessus du sol. Au-delà, tu es repéré.',
     aircraft: ['fighter'], difficulty: 3, unit: 'score', medals: { gold: 780, silver: 640, bronze: 420 },
     weather: 'cloudy', time: 19, full: 40, limit: 160, corridor: 600, setup: course('vallee'),
   },
   // ---- atterrissages ----
   {
     id: 'atterrissage-valmont', category: 'atterrissage', mode: 'landing', icon: '🛬', title: 'Finale à Valmont',
-    description: 'Une longue piste, un temps calme : posez les roues sur la cible, dans l’axe et en douceur.',
+    description: 'Une longue piste, un temps calme : pose les roues sur la cible, dans l’axe et en douceur.',
     aircraft: ['trainer', 'aero', 'fighter'], difficulty: 1, unit: 'score', medals: { gold: 850, silver: 700, bronze: 480 },
     weather: 'clear', time: 9.5, setup: finale('valmont', { dist: 2800, offset: 160, glide: 3.6 }),
   },
   {
     id: 'atterrissage-ourse', category: 'atterrissage', mode: 'landing', icon: '🌿', title: 'L’herbe du plateau',
-    description: 'Le terrain de l’Ourse : 680 mètres d’herbe au bord du vide. L’approche arrive décalée, à vous de vous aligner.',
+    description: 'Le terrain de l’Ourse : 680 mètres d’herbe au bord du vide. L’approche arrive décalée, à toi de t’aligner.',
     aircraft: ['trainer', 'aero'], difficulty: 2, unit: 'score', medals: { gold: 820, silver: 680, bronze: 450 },
     weather: 'cloudy', time: 17.5, setup: finale('ourse', { dist: 2600, offset: -260, glide: 4.6 }),
   },
@@ -128,7 +128,7 @@ export const MISSIONS = [
   // ---- voltige ----
   {
     id: 'voltige-programme', category: 'voltige', mode: 'aerobatics', icon: '🌀', title: 'Programme imposé',
-    description: 'Tonneau, looping, Immelmann, retournement et double tonneau : enchaînez les cinq figures en deux minutes et demie.',
+    description: 'Tonneau, looping, Immelmann, retournement et double tonneau : enchaîne les cinq figures en deux minutes et demie.',
     aircraft: ['aero', 'fighter'], difficulty: 2, unit: 'score', medals: { gold: 1200, silver: 1000, bronze: 650 },
     weather: 'clear', time: 16, duration: 150, floor: 150,
     program: ['roll', 'loop', 'immelmann', 'splitS', 'roll'],
@@ -136,7 +136,7 @@ export const MISSIONS = [
   },
   {
     id: 'voltige-gala', category: 'voltige', mode: 'aerobatics', icon: '🎇', title: 'Gala au-dessus du lac',
-    description: 'Trois minutes de démonstration libre. Variez les figures et enchaînez-les sans pause pour faire grimper le multiplicateur.',
+    description: 'Trois minutes de démonstration libre. Varie les figures et enchaîne-les sans pause pour faire grimper le multiplicateur.',
     aircraft: ['aero', 'fighter'], difficulty: 3, unit: 'score', medals: { gold: 1500, silver: 1100, bronze: 650 },
     weather: 'clear', time: 18.6, duration: 180, floor: 120,
     setup: () => ({ start: { type: 'air', x: -15600, y: 1700, z: -11900, heading: 130, throttle: 0.9, gearDown: false }, center: { x: -13200, y: 1500, z: -9400 } }),
@@ -144,7 +144,7 @@ export const MISSIONS = [
   // ---- moteur coupé ----
   {
     id: 'panne-veronne', category: 'panne', mode: 'landing', engineOut: true, icon: '🪂', title: 'Silence au-dessus de Véronne',
-    description: 'Le moteur s’arrête, la piste en herbe de Val Véronne est devant vous. Gérez votre vitesse, vous n’aurez qu’un essai.',
+    description: 'Le moteur s’arrête, la piste en herbe de Val Véronne est devant toi. Gère ta vitesse, tu n’auras qu’un essai.',
     aircraft: ['trainer', 'aero'], difficulty: 2, unit: 'score', medals: { gold: 780, silver: 620, bronze: 380 },
     weather: 'clear', time: 13, setup: panne('veronne', { dist: 4200, offset: 500, glide: 5, effort: 0.7 }),
   },

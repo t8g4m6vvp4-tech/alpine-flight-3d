@@ -40,7 +40,7 @@ export function createBuildMaterial(tex) {
       .replace('#include <aomap_fragment>', /* glsl */`
       if (gGlass > 0.02) { vec3 V = normalize(cameraPosition - vPw), N = normalize(vNw), R = reflect(-V, N); float F = 0.08 + 0.75 * pow(1.0 - clamp(abs(dot(V, N)), 0.0, 1.0), 4.0);
         vec3 sky = R.y > 0.0 ? skyColor(R) : mix(skyColor(vec3(R.x, 0.02, R.z)), uAmbGround, 0.8); float sp = pow(max(dot(R, uSunDir), 0.0), 320.0);
-        reflectedLight.indirectDiffuse += gGlass * F * (sky + uSunColor * sp * 4.0 * terrainShadow(vPw)); }`);
+        reflectedLight.indirectDiffuse += gGlass * F * (sky + uSunColor * sp * 4.0 * sunVisibility(vPw)); }`);
   };
   m.customProgramCacheKey = () => 'structures'; return m;
 }

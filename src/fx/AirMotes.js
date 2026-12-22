@@ -20,7 +20,7 @@ void main(){
   gl_Position = fxClip(p);
   vQ = position.xy;
   float a = (1.0 - smoothstep(${(BOX * 0.3).toFixed(1)}, ${(BOX * 0.5).toFixed(1)}, dist)) * smoothstep(1.5, 5.0, dist) * uMix.x * min(1.0, w / W * 1.6) * smoothstep(0.1, 1.2, p.y - uFloor);
-  vec3 sun = uSunColor * terrainShadow(cameraPosition) / 3.14159; float mu = dot(c / max(dist, 1e-3), uSunDir);
+  vec3 sun = uSunColor * sunVisibility(cameraPosition) / 3.14159; float mu = dot(c / max(dist, 1e-3), uSunDir);
   vec3 alb = mix(mix(vec3(0.62, 0.56, 0.42), vec3(0.95), uMix.y), vec3(0.05, 0.045, 0.04), insect);
   vC = vec4(alb * (sun * (0.45 + 1.8 * pow(max(mu, 0.0), 4.0)) + fxAmbient(0.6)), a);
 }`;

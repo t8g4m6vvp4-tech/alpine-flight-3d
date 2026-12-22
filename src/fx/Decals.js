@@ -20,7 +20,7 @@ void main(){
   float room = mod(i3.w - uHead + ${MAX.toFixed(1)}, ${MAX.toFixed(1)});   // les plus anciens s'effacent avant d'être réécrits
   float a = mix(i0.w, i1.w, y) * (1.0 - smoothstep(${(LIFE * 0.7).toFixed(1)}, ${LIFE.toFixed(1)}, age)) * smoothstep(0.0, 40.0, room) * (1.0 - smoothstep(900.0, 1800.0, dist));
   vQ = vec3(position.x, y * 2.0 - 1.0, a); vSpot = i3.y; vW = p.xz;
-  vLight = i3.z * (uSunColor * terrainShadow(p) * max(dot(i2.xyz, uSunDir), 0.0) / 3.14159 + fxAmbient(1.0));
+  vLight = i3.z * (uSunColor * sunVisibility(p) * max(dot(i2.xyz, uSunDir), 0.0) / 3.14159 + fxAmbient(1.0));
   vFog = atmosFog(p);
 }`;
 

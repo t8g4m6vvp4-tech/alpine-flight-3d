@@ -1,7 +1,7 @@
 /** Choix des alertes à afficher. La détection (hystérésis, projection sur le relief) est celle des alarmes sonores. */
 export const ALERTS = {
   stall: { text: 'DÉCROCHAGE', kind: 'crit' },
-  terrain: { text: 'TERRAIN – REMONTEZ', kind: 'crit' },
+  terrain: { text: 'TERRAIN – REMONTE', kind: 'crit' },
   gear: { text: 'TRAIN NON SORTI', kind: 'warn' },
   overspeed: { text: 'SURVITESSE', kind: 'warn' },
   overspeedFlaps: { text: 'SURVITESSE – VOLETS', kind: 'warn' },

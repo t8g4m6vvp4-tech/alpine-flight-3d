@@ -27,7 +27,7 @@ export class LayoutEditor {
     this.map = document.createElement('div'); this.map.className = 'afi-map'; this.map.textContent = 'Mini-carte';
     const p = this.el = document.createElement('div');
     p.className = 'afi-ed'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Disposition des commandes');
-    p.innerHTML = `<p>Glissez chaque commande où vous voulez.</p>
+    p.innerHTML = `<p>Fais glisser chaque commande où tu veux.</p>
       <div class="afi-row"><span>Taille</span><div class="afi-sl" data-k="scale"><i></i></div><output></output></div>
       <div class="afi-row"><span>Opacité</span><div class="afi-sl" data-k="opacity"><i></i></div><output></output></div>
       <div class="afi-row"><button data-a="left">Gaucher</button><button data-a="reset">Par défaut</button></div>

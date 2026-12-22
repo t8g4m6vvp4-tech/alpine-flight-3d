@@ -40,7 +40,7 @@ export class Wires {
       precision highp float; ${ATMOS_PARS} varying float vA; varying highp vec3 vW; varying vec2 vS; varying vec3 vN;
       void main(){
         vec3 V = normalize(cameraPosition - vW), n = normalize(vN + V * sqrt(max(0.05, 1.0 - dot(vN, vN))));
-        vec3 c = vS.y / 3.14159 * (uSunColor * terrainShadow(vW) * max(dot(n, uSunDir), 0.0) + mix(uAmbGround, uAmbSky, n.y * 0.5 + 0.5));
+        vec3 c = vS.y / 3.14159 * (uSunColor * sunVisibility(vW) * max(dot(n, uSunDir), 0.0) + mix(uAmbGround, uAmbSky, n.y * 0.5 + 0.5));
         gl_FragColor = vec4(applyAtmos(c, vW), vA);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
