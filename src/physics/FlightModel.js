@@ -215,7 +215,7 @@ export class FlightModel {
     if (gs > 2) this.trackPsi = Math.atan2(-b[VX], -b[VZ]);
     this.noseDown = this.ground.wheels[0].contact;
     this.controls.update(h, this, c, assisted, autoRudder);
-    const cmd = this.controls.cmd, k = h / (this.controls.law.tau + h), rate = 9 * h;
+    const cmd = this.controls.cmd, k = h / (this.controls.law.tau + h), rate = 14 * h;
     s.elevator += clamp((cmd.elevator - s.elevator) * k, -rate, rate); s.aileron += clamp((cmd.aileron - s.aileron) * k, -rate, rate); s.rudder += clamp((cmd.rudder - s.rudder) * k, -rate, rate);
 
     // --- forces de champ en repère monde, puis intégration (sous-pas près du sol)

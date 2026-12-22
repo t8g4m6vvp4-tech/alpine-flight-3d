@@ -65,7 +65,7 @@ export class Autopilot {
     const eg = this._gamma - g, eb = this._bank - s.rollDeg;
     const p = -s.angularVelocity.z / D, q = s.angularVelocity.x;
     if (this.ctx.settings.get('flightMode') !== 'simulation') {
-      c.roll = clamp(this._bank / 62 + 0.006 * eb, -0.78, 0.78);
+      c.roll = clamp(this._bank / 80 + 0.006 * eb, -0.78, 0.78);
       const u = clamp((eg * 1.1 * s.airspeed) / G / (LAWS[spec.id].nMax - 1), -0.6, 0.6);
       c.pitch = Math.abs(u) < 0.016 ? 0.016 * Math.sign(u || 1) : u;
     } else {

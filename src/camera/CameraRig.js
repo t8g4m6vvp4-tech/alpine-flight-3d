@@ -175,7 +175,7 @@ export class CameraRig {
 
   _speedBlur(dt, a, flow) {
     const s = a.state, post = this.ctx.systems.post;
-    const fast = 0.5 * smooth(110, 340, s.airspeed) + 0.5 * smooth(1.5, 8, flow) * smooth(45, 160, s.airspeed) + 0.2 * s.afterburner;
+    const sp = a.spec, fast = 0.4 * smooth(0.75 * sp.cruiseSpeed, 1.15 * sp.maxLevelSpeed, s.airspeed) + 0.6 * smooth(0.6, 5, flow) * smooth(0.6 * sp.cruiseSpeed, 1.2 * sp.cruiseSpeed, s.airspeed) + 0.2 * s.afterburner;
     const goal = this.crashed || s.crashed || this.mode === 'far' || this.mode === 'flyby' ? 0 : Math.min(1, fast) * (this.mode === 'cockpit' ? 0.55 : 1) * (1 - 0.7 * this.look.weight);
     this.blur += (goal - this.blur) * ease(dt, 0.3);
     if (post) post.speedBlur = this.blur < 0.01 ? 0 : this.blur;

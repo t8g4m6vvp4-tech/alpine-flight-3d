@@ -25,7 +25,7 @@ export class Shake {
         this.rough = k === 'asphalt' ? 0.3 : k === 'snow' ? 0.6 : 1;
       }
       const roll = s.onGround ? this.rough * smooth(1.5, 35, s.airspeed) : 0;
-      fine = s.buffet * 0.9 + roll * 0.8 + s.afterburner * 0.28 + 0.32 * smooth(2.5, 9, flow) * smooth(70, 220, s.airspeed);
+      fine = s.buffet * 0.9 + roll * 0.8 + s.afterburner * 0.28 + 0.5 * smooth(0.8, 6, flow) * smooth(35, 160, s.airspeed) + 0.14 * smooth(45, 300, s.airspeed);
       slow = s.turbulence * 0.9 + s.buffet * 0.35;
     }
     this.fine += (Math.min(1.3, fine) - this.fine) * ease(dt, 0.12);

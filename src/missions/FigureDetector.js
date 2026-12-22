@@ -160,7 +160,7 @@ export class FigureDetector {
         if (this.halfCubans === 2) { this._emit('cuban', plane); this.halfCubans = 0; } else this._emit('halfCuban', plane);
       }
       this.halfRollT = -99;
-    } else if (half && this.uy < -0.65 && Math.abs(this.fy) < 0.55) this.halfRollT = now;
+    } else if (m > 115 * DEG && m < 300 * DEG && this.uy < -0.65 && Math.abs(this.fy) < 0.85) this.halfRollT = now;
     else this.halfRollT = -99;
     // facettes : quatre quarts de tour marqués dans le même sens
     if (m > 55 * DEG && m < 125 * DEG && this.rDev < 45 * DEG) {

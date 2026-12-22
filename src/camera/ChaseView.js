@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import { Clearance } from './Clearance.js';
 import { DEG, Spring, aimAt, basisToQuat, clamp, mix, smooth } from './math.js';
 
-const STEP = 1 / 120, FOV = 50, ELEV = 10.5 * DEG;
+const STEP = 1 / 120, FOV = 54, ELEV = 10.5 * DEG;
 const F = new Vector3(), U = new Vector3(), R = new Vector3(), Ft = new Vector3(), At = new Vector3(), vd = new Vector3(), ax = new Vector3(), dv = new Vector3(), w = new Vector3();
 const target = new Vector3(), off = new Vector3(), dq = new Quaternion();
 const PULL = 1.05;        // poids du haut de l'avion face à la verticale du monde : ≈ 51 % du roulis en virage
@@ -56,7 +56,7 @@ export class ChaseView {
   _zoomGoal() { return Math.log(clamp(this.ctx.settings.get('cameraZoom') || 1, 0.45, 2.5)); }
   _fovGoal(a) {
     const s = a.state, sp = a.spec, v = clamp((s.airspeed - sp.vs) / (Math.max(sp.maxLevelSpeed, sp.vs + 1) - sp.vs), 0, 1.1);
-    return FOV + 9.5 * v ** 1.25 + 2 * smooth(1.5, 7, s.airspeed / Math.max(s.agl, 12));
+    return FOV + 19 * v ** 1.1 + 6 * smooth(0.8, 5, s.airspeed / Math.max(s.agl, 12));
   }
 
   /** Avance l'état ; dt = 0 en pause. */
@@ -71,7 +71,7 @@ export class ChaseView {
     F.set(0, 0, -1).applyQuaternion(this.q);
     // inertie : la caméra subit l'accélération de l'avion au bout d'un ressort (recul à la mise en gaz…)
     const along = dv.dot(F);
-    this.ev.addScaledVector(F, -along * 1.1).addScaledVector(ax.copy(dv).addScaledVector(F, -along), -0.35);
+    this.ev.addScaledVector(F, -along * 1.5).addScaledVector(ax.copy(dv).addScaledVector(F, -along), -0.35);
 
     for (let i = 1; i <= n; i++) {
       const t = i / n;
@@ -123,10 +123,10 @@ export class ChaseView {
   /** Écrit le plan final. look : regard libre. */
   pose(out, dt, a, look) {
     const { camera, size } = this.ctx, spec = a.spec, aspect = camera.aspect || size.w / size.h;
-    out.fov = clamp(this.fov.x + 4.5 * this.kick.x, 30, 68);
+    out.fov = clamp(this.fov.x + 6 * this.kick.x, 30, 84);
     this.zoom.to(this._zoomGoal(), dt);
     const comp = Math.tan(FOV * DEG / 2) / Math.tan(out.fov * DEG / 2);
-    const D = ChaseView.distance(spec) * Math.exp(-this.zoom.x) * mix(1, comp, 0.55) * Math.max(1, 1.95 / aspect);
+    const D = ChaseView.distance(spec) * Math.exp(-this.zoom.x) * mix(1, comp, 0.85) * Math.max(1, 1.95 / aspect);
     F.set(0, 0, -1).applyQuaternion(this.q); U.set(0, 1, 0).applyQuaternion(this.q); R.set(1, 0, 0).applyQuaternion(this.q);
     target.set(0, 0, (spec.noseZ + spec.tailZ) / 2).applyQuaternion(a.render.quaternion).add(a.render.position);
     const E = clamp(ELEV + look.pitch, -75 * DEG, 82 * DEG), c = Math.cos(E);

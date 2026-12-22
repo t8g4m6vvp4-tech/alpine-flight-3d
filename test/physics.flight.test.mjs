@@ -114,7 +114,7 @@ test('looping complet en assisté, manche maintenu', () => {
 });
 
 test('tonneau : taux et retour à plat', () => {
-  const LIM = { assisted: { trainer: [45, 80], aero: [170, 280], fighter: [140, 230] }, simulation: { trainer: [50, 95], aero: [350, 470], fighter: [170, 280] } };
+  const LIM = { assisted: { trainer: [85, 130], aero: [280, 380], fighter: [230, 310] }, simulation: { trainer: [80, 130], aero: [350, 470], fighter: [170, 280] } };
   for (const mode of ['assisted', 'simulation']) for (const id of IDS) {
     const m = makeSim(id, { mode }).air({ throttle: 0.8 });
     m.c.roll = 1; m.run(1);

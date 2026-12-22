@@ -57,7 +57,7 @@ export class AirMotes {
     let want = 0;
     if (a && ctx.playing && !a.state.crashed) {
       const agl = a.state.agl, v = this.speed.length();
-      want = smooth(22, 75, v) * (1 - smooth(25, 110, agl)) * (1 - 0.85 * (env.night || 0)) * (1 - clamp01((env.rain || 0) * 3)) * (1 - clamp01((env.snowfall || 0) * 3));
+      want = smooth(22, 70, v) * (1 - 0.6 * smooth(40, 260, agl)) * (1 - 0.85 * (env.night || 0)) * (1 - clamp01((env.rain || 0) * 3)) * (1 - clamp01((env.snowfall || 0) * 3));
       if ((this.acc -= dt) < 0 && want > 0) {
         this.acc = 0.4;
         const water = world.waterHeightAt(cam.x, cam.z), g = world.heightAt(cam.x, cam.z); u.uFloor.value = Math.max(water, g);
@@ -68,8 +68,8 @@ export class AirMotes {
     this.snow += ((this.snowTo || 0) - this.snow) * Math.min(1, dt);
     const on = this.mesh.visible = this.level > 0.02;
     if (!on) return;
-    u.uStreak.value.copy(env.wind).sub(this.speed).multiplyScalar(1 / 85).clampLength(0.03, 2.2);
-    u.uMix.value.set(0.38 * this.level, this.snow, 0.12 * (1 - this.snow) * (1 - (env.night || 0)), 0);
+    u.uStreak.value.copy(env.wind).sub(this.speed).multiplyScalar(1 / 55).clampLength(0.03, 4.5);
+    u.uMix.value.set(0.62 * this.level, this.snow, 0.12 * (1 - this.snow) * (1 - (env.night || 0)), 0);
     this.geometry.instanceCount = Math.round(MAX * Math.min(1, this.k.amount) * (0.4 + 0.6 * this.level));
   }
 

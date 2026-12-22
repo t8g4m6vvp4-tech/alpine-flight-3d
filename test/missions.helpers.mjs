@@ -1,4 +1,5 @@
 /** Outils communs aux tests des missions : vrai relief, vrai modèle de vol, pilotes de tracé et de plané. */
+import { stickForBank } from '../src/physics/FlightControls.js';
 import { WorldData } from '../src/world/WorldData.js';
 import { makeSim, H, DEG, SPECS } from './physics.helpers.mjs';
 import { wrapDeg, headingOf, clamp, findRunway, runwayFrame } from '../src/missions/geo.js';
@@ -42,7 +43,7 @@ export class CoursePilot {
       // manche dosé dans la zone « inclinaison demandée » du mode assisté
       const phi = Math.atan(a / 9.81) / DEG, pitch = (eg * 1.5 * V) / 9.81 / (this.n - 1);
       c.pitch = Math.abs(pitch) < 0.016 ? 0.016 * Math.sign(pitch || 1) : clamp(pitch, -0.5, 0.9);
-      c.roll = clamp(phi / this.bankMax + 0.004 * (phi - s.rollDeg), -0.78, 0.78);
+      c.roll = clamp(stickForBank(this.m.spec.id, phi) + 0.004 * (phi - s.rollDeg), -0.78, 0.78);
     } else {
       // accélération voulue (latérale + verticale) → inclinaison et facteur de charge
       const up = Math.max(1.5, 9.81 * Math.cos(gam) + clamp(eg * V * 1.4, -14, 25)), n = Math.min(this.nMax * 1.15, Math.hypot(a, up) / 9.81);
@@ -141,7 +142,7 @@ export class LandingPilot {
     }
     const e = ((g - gam) * 1.4 * V) / 9.81 / (n - 1);
     c.pitch = Math.abs(e) < 0.016 ? 0.016 * Math.sign(e || 1) : clamp(e, -0.4, 0.6);
-    c.roll = clamp(bank / bankMax + 0.006 * (bank - s.rollDeg), -0.75, 0.75);
+    c.roll = clamp(stickForBank(spec.id, bank) + 0.006 * (bank - s.rollDeg), -0.75, 0.75);
   }
 }
 
@@ -157,6 +158,7 @@ export class AcroPilot {
       if (Math.abs(s.rollDeg) < 100 && far && Math.abs(e) > 25) c.roll = clamp(e * 0.03, -0.78, 0.78);
       const g = low ? (spec.id === 'fighter' ? 0.4 : 0.25) : s.ias < vUp ? -0.05 : s.position.y > this.high ? -0.15 : 0, gam = Math.atan2(s.velocity.y, Math.hypot(s.velocity.x, s.velocity.z));
       if (Math.abs(s.rollDeg) < 70) c.pitch = clamp((g - gam) * 1.2, -0.4, 0.4) || 0;
+      if (Math.abs(c.roll) > 0.7 && Math.abs(s.rollDeg) > 50) c.pitch = clamp(0.3 + (g - gam) * 1.2, 0, 0.5);   // virage serré : manche tiré, comme un joueur
       this.w += h;
       const ready = fig && this.w > 0.5 && Math.abs(s.rollDeg) < 12 && Math.abs(s.pitchDeg) < 14 && s.ias > vUp && !low && (!far || Math.abs(e) < 30);
       if (ready) { this.phase = fig; this.a = this.r = 0; this.stage = 0; this.w = 0; }
@@ -186,7 +188,7 @@ export class SchoolPilot {
       const dx = g.x - s.position.x, dz = g.z - s.position.z, d = Math.hypot(dx, dz);
       if (dx * g.nx + dz * g.nz < 0 && d < 400) { this.i++; return; }
       const bank = clamp(wrapDeg(headingOf(dx, dz) - headingOf(s.velocity.x, s.velocity.z)) * 1.6, -38, 38), gam = Math.atan2(s.velocity.y, V), want = clamp(Math.atan2(g.y - s.position.y, Math.max(80, d)) * 1.3, -0.12, 0.12);
-      c.roll = clamp(bank / 62, -0.75, 0.75); const e = ((want - gam) * 1.5 * V) / 9.81 / 3.2; c.pitch = Math.abs(e) < 0.016 ? 0.016 * Math.sign(e || 1) : clamp(e, -0.4, 0.5);
+      c.roll = clamp(stickForBank(spec.id, bank), -0.75, 0.75); const e = ((want - gam) * 1.5 * V) / 9.81 / 3.2; c.pitch = Math.abs(e) < 0.016 ? 0.016 * Math.sign(e || 1) : clamp(e, -0.4, 0.5);
       c.throttle = clamp(0.55 + ((this.i > 2 ? 46 : 58) - s.ias) * 0.06, 0, 1);
     } else if (this.lp) this.lp.update(h);
     else { c.roll = 0; c.pitch = 0; c.throttle = 0.6; }

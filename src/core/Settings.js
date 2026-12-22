@@ -10,7 +10,7 @@ export const DEFAULTS = {
   // pilotage
   flightMode: 'assisted',     // assisted | simulation
   sensitivity: 1.0,           // 0.4 .. 1.8
-  expo: 0.35,                 // courbe progressive 0 .. 0.8
+  expo: 0.2,                  // courbe progressive 0 .. 0.8
   invertPitch: false,         // false : tirer vers le bas = cabrer (manche réel)
   invertRoll: false,
   gyro: false,
@@ -54,6 +54,8 @@ export class Settings {
   constructor() {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { /* stockage indisponible */ }
+    // 0.35 était l'ancienne valeur d'origine de la courbe, jugée trop molle
+    if (!saved.rev && saved.expo === 0.35) delete saved.expo;
     this.#data = { ...DEFAULTS };
     for (const k in saved) if (Object.hasOwn(DEFAULTS, k) && valid(k, saved[k])) this.#data[k] = saved[k];
   }
@@ -67,7 +69,7 @@ export class Settings {
     clearTimeout(this.#t);
     this.#t = setTimeout(() => this.save(), 250);
   }
-  save() { try { localStorage.setItem(KEY, JSON.stringify(this.#data)); } catch { /* ignoré */ } }
+  save() { try { localStorage.setItem(KEY, JSON.stringify({ ...this.#data, rev: 2 })); } catch { /* ignoré */ } }
   resetAll() { for (const k in DEFAULTS) this.set(k, DEFAULTS[k]); }
   onChange(k, fn) {
     let s = this.#subs.get(k);
