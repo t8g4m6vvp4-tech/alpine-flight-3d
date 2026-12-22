@@ -36,7 +36,7 @@ uniform highp usampler2D uRoadCells;
 uniform highp sampler2DArray uLayerColor, uLayerNormal;
 uniform highp vec4 uMapInfo, uOuterInfo;
 uniform highp float uSnowLine, uTreeLine, uNearDist;
-vec3 gN; float gAO, gWetK, gSnow, gDist; vec2 gDx, gDy;   // résultats et contexte du fragment
+vec3 gN; float gAO, gWetK, gSnow, gDist; vec2 gDx, gDy, gDyV;   // résultats et contexte du fragment
 float sat(float v){ return clamp(v, 0.0, 1.0); }
 float hash12(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 layerCol(int l, vec2 uv, vec2 dx, vec2 dy){ vec3 c = textureGrad(uLayerColor, vec3(uv, float(l)), dx, dy).rgb; return c * c; }
@@ -50,22 +50,41 @@ vec3 layerTop(int l, vec3 mean, float s1, float s2, float bump, inout vec2 n, in
   }
   return c;
 }
-vec3 rockSide(vec2 uv, vec2 dx, vec2 dy, float a, float b, out vec2 n, inout float ao){
-  vec3 c = ${v3(LAYER_MEAN[LAYER.rock])}; n = vec2(0.0);
-  if (b > 0.0) { const float s = ${(1 / 88).toFixed(6)}; c = mix(c, layerCol(${LAYER.rock}, uv * s, dx * s, dy * s), b * 0.8); vec2 m = textureGrad(uLayerNormal, vec3(uv * s, ${LAYER.rock}.0), dx * s, dy * s).xy * 2.0 - 1.0; n += m * 1.1 * b; }
-  vec2 dx0 = dx, dy0 = dy;
-  { const float s = ${(1 / 670).toFixed(7)}; mat2 R = mat2(0.94, 0.342, -0.342, 0.94); vec2 q = R * uv * s + 0.13; dx = R * dx; dy = R * dy; c *= mix(vec3(1.0), layerCol(${LAYER.rock}, q, dx * s, dy * s) / ${v3(LAYER_MEAN[LAYER.rock])}, 0.62); vec2 m = textureGrad(uLayerNormal, vec3(q, ${LAYER.rock}.0), dx * s, dy * s).xy * 2.0 - 1.0; n += m * 1.0; }
-  if (a > 0.0) { const float s = ${(1 / 13).toFixed(6)}; c = mix(c, c * layerCol(${LAYER.rock}, uv * s + 0.37, dx0 * s, dy0 * s) / ${v3(LAYER_MEAN[LAYER.rock])}, a * 0.75); vec4 t = textureGrad(uLayerNormal, vec3(uv * s + 0.37, ${LAYER.rock}.0), dx0 * s, dy0 * s); n += (t.xy * 2.0 - 1.0) * a; ao *= mix(1.0, t.a, a); }
-  return c;
+/** Bruit de valeur 1D (x) et sa dérivée (y) : lits rocheux selon l'altitude, sans texture. */
+float hash11(float n){ n = fract(n * 0.1031); n *= n + 33.33; return fract(n * (n + n)); }
+vec2 bed(float x){ float i = floor(x), t = x - i, a = hash11(i), b = hash11(i + 1.0), k = 0.18, u = clamp((t - 0.5) / (2.0 * k) + 0.5, 0.0, 1.0); return vec2(mix(a, b, u * u * (3.0 - 2.0 * u)), (b - a) * 6.0 * u * (1.0 - u) / (2.0 * k)); }
+/** Strates : x = dureté du lit (-0,5..0,5), y = vire (+) ou surplomb (-). Chaque épaisseur s'efface sous le pixel. */
+vec2 strata(float warp, float dip){
+  float y = vTerrainPos.y + warp + dot(vTerrainPos.xz, vec2(0.11, -0.07)) * dip, f = max(abs(gDyV.x), abs(gDyV.y)) * 1.4;
+  vec3 k = 1.0 - smoothstep(vec3(0.3), vec3(0.8), f / vec3(148.0, 37.0, 7.3)); vec2 a = bed(y / 148.0), b = vec2(0.5, 0.0), c = b;
+  if (k.y > 0.0) b = bed(y / 37.0 + 7.0); if (k.z > 0.0) c = bed(y / 7.3 + 3.0);
+  return vec2((a.x - 0.5) * 0.45 * k.x + (b.x - 0.5) * 0.28 * k.y + (c.x - 0.5) * 0.3 * k.z, -(a.y * 0.3 * k.x + b.y * 0.22 * k.y + c.y * 0.28 * k.z));
 }
-/** Roche : projections latérales, lits horizontaux continus sur toute la face. */
-vec3 rockColor(vec3 N, float tint, inout vec3 bent, inout float ao){
-  vec3 p = vTerrainPos, w = pow(abs(N), vec3(3.0)); w.y *= 0.6; w /= w.x + w.y + w.z; w = max(w - 0.2, 0.0); w /= w.x + w.y + w.z;
-  float a = 1.0 - smoothstep(0.55, 1.0, gDist / uNearDist), b = 1.0 - smoothstep(0.5, 1.0, gDist / (uNearDist * 5.0)); vec3 c = vec3(0.0); vec2 n; float dyx = dFdx(p.y), dyy = dFdy(p.y);
-  if (w.x > 0.0) { c += w.x * rockSide(p.zy, vec2(gDx.y, dyx), vec2(gDy.y, dyy), a, b, n, ao); bent += w.x * vec3(0.0, n.y, n.x) * 0.8; }
-  if (w.z > 0.0) { c += w.z * rockSide(p.xy, vec2(gDx.x, dyx), vec2(gDy.x, dyy), a, b, n, ao); bent += w.z * vec3(n.x, n.y, 0.0) * 0.8; }
-  if (w.y > 0.0) { c += w.y * rockSide(p.xz, gDx, gDy, a, b, n, ao); bent += w.y * vec3(n.x, 0.0, n.y) * 0.8; }
-  return c * mix(vec3(0.82, 0.84, 0.9), vec3(1.16, 1.08, 0.96), tint);
+void rockGrain(vec2 uv, vec2 dx, vec2 dy, float s, float w, inout vec2 n, inout vec3 c, inout float ao){
+  vec3 q = vec3(uv * s + 0.37, ${LAYER.rock}.0); c *= mix(vec3(1.0), layerCol(${LAYER.rock}, q.xy, dx * s, dy * s) / ${v3(LAYER_MEAN[LAYER.rock])}, w * 0.7);
+  vec4 t = textureGrad(uLayerNormal, q, dx * s, dy * s); vec2 m = t.xy * 2.0 - 1.0; n += (s < 0.05 ? m.yx : m) * w; ao *= mix(1.0, t.a, w);
+}
+/** Une projection : paroi (grande échelle, 1 lecture), dalles (moyenne, 1), grain (près, 2). h : relief de la texture. */
+void rockSide(vec2 uv, vec2 dx, vec2 dy, float a, float b, out vec2 n, out float h, inout vec3 c, inout float ao){
+  const float s0 = ${(1 / 610).toFixed(7)}, s1 = ${(1 / 118).toFixed(7)}, s2 = ${(1 / 13).toFixed(6)}, s3 = ${(1 / 47).toFixed(6)}; const mat2 R = mat2(0.974, 0.225, -0.225, 0.974);
+  vec4 t = textureGrad(uLayerNormal, vec3(uv * s0 + 0.13, ${LAYER.cliff}.0), dx * s0, dy * s0); n = (t.xy * 2.0 - 1.0) * 1.9; h = t.z; ao *= mix(0.55, 1.0, t.a);
+  if (b > 0.0) { t = textureGrad(uLayerNormal, vec3(R * uv * s1, ${LAYER.cliff}.0), R * dx * s1, R * dy * s1); n += (t.xy * 2.0 - 1.0) * 1.15 * b; h = mix(h, h * 0.45 + t.z * 0.55, b); ao *= mix(1.0, t.a, b * 0.8); }
+  // grain : maille de 13 m au contact, de 47 m au-delà (fondu court) : la répétition reste sous le seuil visible
+  if (a > 0.0) { float z = smoothstep(90.0, 150.0, gDist); c = vec3(1.0); if (z < 1.0) rockGrain(uv, dx, dy, s2, a * (1.0 - z), n, c, ao); if (z > 0.0) rockGrain(uv.yx, dx.yx, dy.yx, s3, a * z, n, c, ao); }
+}
+/** Roche : calcaire clair et lité ou granite sombre à fissures, coulures, lichen. st = strata(). */
+vec3 rockColor(vec3 N, float lith, float vary, float gate, vec2 st, inout vec3 bent, inout float ao){
+  vec3 p = vTerrainPos, w = pow(abs(N), vec3(4.0)); w.y *= 0.5; w /= w.x + w.y + w.z; w = max(w - 0.22, 0.0); w /= w.x + w.y + w.z;
+  float a = 1.0 - smoothstep(0.55, 1.0, gDist / uNearDist), b = 1.0 - smoothstep(0.45, 1.0, gDist / (uNearDist * 9.0)), h = 0.0, q; vec3 g = vec3(0.0), c; vec2 n;
+  if (w.x > 0.0) { c = vec3(1.0); rockSide(p.zy, vec2(gDx.y, gDyV.x), vec2(gDy.y, gDyV.y), a, b, n, q, c, ao); g += w.x * c; h += w.x * q; bent += w.x * vec3(0.0, n.y, n.x); }
+  if (w.z > 0.0) { c = vec3(1.0); rockSide(p.xy, vec2(gDx.x, gDyV.x), vec2(gDy.x, gDyV.y), a, b, n, q, c, ao); g += w.z * c; h += w.z * q; bent += w.z * vec3(n.x, n.y, 0.0); }
+  if (w.y > 0.0) { c = vec3(1.0); rockSide(p.xz, gDx, gDy, a, b, n, q, c, ao); g += w.y * c; h += w.y * q; bent += w.y * vec3(n.x, 0.0, n.y); }
+  float side = 1.0 - w.y, bedK = mix(0.14, 1.0, lith) * side * gate; bent.y += st.y * 0.55 * bedK; ao *= 1.0 - 0.3 * bedK * sat(-st.y);
+  float tone = sat(0.5 + 1.5 * (h - 0.42) + 0.95 * st.x * bedK + 0.35 * vary);
+  vec3 lime = mix(vec3(0.15, 0.143, 0.133), vec3(0.42, 0.4, 0.365), tone), gran = mix(vec3(0.072, 0.071, 0.072), vec3(0.265, 0.25, 0.235), tone);
+  c = mix(gran, lime, lith); c = mix(c, c * vec3(1.25, 0.95, 0.68), 0.55 * smoothstep(0.12, 0.5, vary + 0.6 * st.x)); // oxydes
+  c *= 1.0 - 0.32 * side * smoothstep(0.1, 0.42, -vary) * smoothstep(0.55, 0.25, h);                                // coulures noires
+  return c * g;
 }
 /** Parcellaire : bissection irrégulière de blocs, haies, sillons. */
 vec3 fieldColor(vec3 grass, inout vec2 n){
@@ -101,7 +120,7 @@ void roads(inout vec3 col, inout vec2 n, inout float ao, inout float snow){
   col = mix(col, asph, a); n *= 1.0 - 0.9 * a; ao = mix(ao, 1.0, a); snow *= 1.0 - 0.85 * a;
 }
 vec3 terrainAlbedo(){
-  vec3 wp = vTerrainPos; vec2 p = wp.xz; gDx = dFdx(p); gDy = dFdy(p); gDist = distance(wp, cameraPosition);
+  vec3 wp = vTerrainPos; vec2 p = wp.xz; gDx = dFdx(p); gDy = dFdy(p); gDyV = vec2(dFdx(wp.y), dFdy(wp.y)); gDist = distance(wp, cameraPosition);
   vec2 e2 = uMapInfo.x - abs(p); float edge = smoothstep(80.0, 700.0, min(e2.x, e2.y)); vec4 nm = vec4(0.0), sp = vec4(0.0), s2 = vec4(0.0, 0.0, 0.0, 1.0);
   if (edge > 0.0) { float k = uMapInfo.w; vec2 uv = (p + uMapInfo.x) * k, h = vec2(0.5 / uMapInfo.z); vec2 dx = gDx * k, dy = gDy * k; nm = textureGrad(uNormalTex, uv + h, dx, dy); sp = textureGrad(uSplat, uv + h, dx, dy); s2 = textureGrad(uSplat2, uv, dx, dy); }
   vec4 d1 = texture2D(uDetailNormal, p * 0.25 / 256.0 + 0.5 / 256.0), d2 = textureGrad(uDetailNormal, (detailUV2(p) + 0.5) / 256.0, vec2(gDx.x * 0.8 - gDx.y * 0.6, gDx.x * 0.6 + gDx.y * 0.8) / 4428.8, vec2(gDy.x * 0.8 - gDy.y * 0.6, gDy.x * 0.6 + gDy.y * 0.8) / 4428.8);
@@ -115,20 +134,29 @@ vec3 terrainAlbedo(){
   // normale : relief + micro-relief analytique
   vec2 b = nm.xy * (255.0 / 127.5) - 128.0 / 127.5; float by = sqrt(max(0.04, 1.0 - dot(b, b))); vec2 sl = b / by;
   vec2 g1 = (d1.xy * 255.0 - 128.0) / 200.0, g2 = (d2.xy * 255.0 - 128.0) / 200.0 * ${(DETAIL_AMP2 / DETAIL_AMP1 * DETAIL_CELL / 17.3).toFixed(4)}; float gf = 1.0 - smoothstep(3500.0, 9000.0, gDist);
-  sl += nm.a * (g1 * gf + vec2(g2.x * 0.8 + g2.y * 0.6, -g2.x * 0.6 + g2.y * 0.8)); vec3 N = normalize(vec3(sl.x, 1.0, sl.y));
-  float fine = d1.b - 0.5, mid = d2.b - 0.5, conv = nm.b - 0.5; gAO = mix(0.5, 1.0, s2.a) * (1.0 + 0.5 * nm.a * (fine * gf + mid));
+  // le micro-relief projeté d'en haut s'étire en cannelures sur les parois : il s'y efface au profit de la texture latérale
+  float lay = smoothstep(0.35, 0.78, by); g1 *= 0.25 + 0.75 * lay; g2 *= 0.45 + 0.55 * lay; sl += nm.a * (g1 * gf + vec2(g2.x * 0.8 + g2.y * 0.6, -g2.x * 0.6 + g2.y * 0.8)); vec3 N = normalize(vec3(sl.x, 1.0, sl.y));
+  float fine = (d1.b - 0.5) * (0.35 + 0.65 * lay), mid = (d2.b - 0.5) * (0.5 + 0.5 * lay), conv = nm.b - 0.5; gAO = mix(0.44, 1.0, s2.a) * (1.0 + 0.5 * nm.a * (fine * gf + mid)) * clamp(1.0 + 0.9 * conv, 0.6, 1.12);
   vec2 bump = vec2(0.0); vec3 bent = vec3(0.0); float ao = 1.0;
   vec4 crown = vec4(0.5, 0.5, 0.45, 1.0); float cf = sp.r > 0.02 ? 1.0 - smoothstep(4500.0, 12000.0, gDist) : 0.0; vec2 cq = p / 104.0;
   if (cf > 0.0) crown = mix(crown, textureGrad(uLayerNormal, vec3(cq, ${LAYER.canopy}.0), gDx / 104.0, gDy / 104.0), cf);
-  float forest = sat((sp.r - 0.5 + 0.55 * fine + 0.3 * mid + 0.75 * (crown.z - 0.45)) * 5.0 + 0.5) * smoothstep(0.02, 0.12, sp.r), rock = sat((sp.b - 0.46 + 0.3 * fine + 0.25 * mid + (0.8 - N.y) * 0.5) * 3.6 + 0.5) * step(0.02, sp.b), scree = sat((s2.g - 0.45 + 0.4 * mid + 0.2 * fine) * 3.0 + 0.5) * step(0.02, s2.g);
-  float snow = sat((sp.g - 0.44 + 0.3 * fine + 0.2 * mid + 0.6 * (N.y - 0.76) - 0.5 * conv) * 4.0 + 0.5) * smoothstep(0.03, 0.15, sp.g); float shore = s2.b * (1.0 - snow);
+  float forest = sat((sp.r - 0.5 + 0.55 * fine + 0.3 * mid + 0.75 * (crown.z - 0.45)) * 5.0 + 0.5) * smoothstep(0.02, 0.12, sp.r), rock = sat((sp.b - 0.46 + 0.3 * fine + 0.25 * mid + (0.8 - N.y) * 0.6) * 5.5 + 0.5) * step(0.02, sp.b), high = smoothstep(uTreeLine, uTreeLine + 450.0, wp.y + 260.0 * mid + 90.0 * fine);
+  // au-dessus des alpages, l'herbe cède aux pierriers ; langues d'éboulis au pied des parois
+  float scree = sat((max(s2.g, high * (0.5 + 0.35 * smoothstep(0.93, 0.8, by)) * step(0.1, edge + 0.2)) - 0.45 + 0.45 * mid + 0.25 * fine) * 4.0 + 0.5) * step(0.02, s2.g + high);
+  float lith = smoothstep(0.42, 0.56, big + 0.12 * mid); vec2 st = rock > 0.02 ? strata(120.0 * mid + 60.0 * (d2.a - 0.5) + 9.0 * fine * gf, lith) : vec2(0.0);
+  // neige : masque du monde, complété par la limite des neiges (versants nord et couloirs favorisés, parois raides à nu)
+  float cap = smoothstep(uSnowLine - 60.0, uSnowLine + 440.0, wp.y - 430.0 * b.y - 800.0 * conv + 200.0 * mid + 80.0 * fine * gf);
+  float hold = smoothstep(0.46 - 0.12 * cap, 0.68 - 0.1 * cap, N.y + 0.1 * fine * gf + 0.05 * st.y * rock);
+  float snow = max(sat((sp.g - 0.44 + 0.3 * fine + 0.2 * mid + 0.6 * (N.y - 0.76) - 0.5 * conv + 0.12 * st.y) * 5.0 + 0.5) * smoothstep(0.03, 0.15, sp.g), sat((cap * hold - 0.42 + 0.3 * fine * gf + 0.16 * mid) * 6.0 + 0.5) * step(0.01, cap * hold)); float shore = s2.b * (1.0 - snow);
   forest *= 1.0 - rock; float open = 1.0 - snow;
   // herbe : verte en vallée, rase et dorée en alpage
   vec3 col = vec3(0.0); float left = open, w = open * (1.0 - rock) * (1.0 - max(forest, max(scree, shore)));
   float alt = smoothstep(1300.0, 2300.0, wp.y + 300.0 * mid);
   if (w > 0.02 || forest > 0.02) {
     vec3 g = layerTop(${LAYER.grass}, ${v3(LAYER_MEAN[LAYER.grass])}, 1.0 / 7.3, 1.0 / 71.0, 0.35 * open, bump, ao);
-    g *= mix(mix(vec3(0.78, 0.88, 0.8), vec3(1.25, 1.06, 1.02), sat(big + mid * 1.3 + fine * 0.35)), vec3(1.45, 1.06, 1.15), alt * 0.8) * (1.0 + 0.7 * conv);
+    g *= mix(mix(vec3(0.78, 0.88, 0.8), vec3(1.25, 1.06, 1.02), sat(big + mid * 1.3 + fine * 0.35)), vec3(1.5, 1.02, 1.2), alt * 0.85) * (1.0 + 0.7 * conv);
+    // alpages : plaques sèches et landes à rhododendrons
+    g = mix(g, vec3(0.052, 0.058, 0.026), 0.65 * smoothstep(0.06, 0.2, d1.a - 0.5 + 0.7 * (d2.a - 0.5)) * smoothstep(1450.0, 1750.0, wp.y) * (1.0 - high)); g = mix(g, vec3(0.19, 0.155, 0.08), 0.5 * alt * smoothstep(0.02, 0.2, 0.5 - d2.a));
     vec3 f = sp.a > 0.02 ? mix(g, fieldColor(g, bump), sat(sp.a * 1.6 - 0.3)) : g;
     if (forest > 0.02) {
       float can = smoothstep(110.0, 420.0, gDist); vec3 fl = mix(g * vec3(0.4, 0.42, 0.45), vec3(0.04, 0.032, 0.018), 0.5), cc = ${v3(LAYER_MEAN[LAYER.canopy])};
@@ -137,10 +165,10 @@ vec3 terrainAlbedo(){
     }
     float k = open * (1.0 - rock) * (1.0 - scree) * (1.0 - shore); col += f * k; left -= k;
   }
-  if (rock * open > 0.02) { col += rock * open * rockColor(normalize(vec3(b.x, by, b.y)), sat(0.5 + (big - 0.5) * 1.6 + 0.5 * mid), bent, ao) * clamp(1.0 + 1.5 * conv + 0.5 * mid, 0.55, 1.5); }
-  float sc = scree * open * (1.0 - rock); if (sc > 0.02) col += sc * layerTop(${LAYER.scree}, ${v3(LAYER_MEAN[LAYER.scree])}, 1.0 / 11.0, 1.0 / 83.0, 0.7 * sc, bump, ao) * (0.9 + 0.3 * mid);
+  if (rock * open > 0.02) { col += rock * open * rockColor(normalize(vec3(b.x, by, b.y)), lith, mid + 0.6 * (big - 0.5), 0.1 + 0.9 * smoothstep(0.42, 0.66, 0.7 * d2.a + 0.3 * d1.a), st, bent, ao) * clamp(1.0 + 0.9 * conv, 0.7, 1.3); }
+  float sc = scree * open * (1.0 - rock); if (sc > 0.02) col += sc * layerTop(${LAYER.scree}, ${v3(LAYER_MEAN[LAYER.scree])}, 1.0 / 11.0, 1.0 / 83.0, 0.7 * sc, bump, ao) * mix(vec3(0.68, 0.67, 0.67), vec3(1.05, 1.02, 0.96), lith) * (0.95 + 0.4 * mid);
   float gr = shore * open * (1.0 - rock) * (1.0 - scree); if (gr > 0.02) col += gr * layerTop(${LAYER.scree}, ${v3(LAYER_MEAN[LAYER.scree])}, 1.0 / 5.0, 1.0 / 47.0, 0.4 * gr, bump, ao) * vec3(0.92, 0.9, 0.84);
-  float town = s2.r * open; if (town > 0.02) { vec3 u = mix(vec3(0.16, 0.155, 0.145), vec3(0.095, 0.13, 0.05), smoothstep(-0.12, 0.12, fine + 0.5 * mid)); col = mix(col, u * (1.0 + 0.4 * fine), town * 0.75); }
+  float town = s2.r * open; if (town > 0.02) { vec3 u = mix(vec3(0.15, 0.143, 0.128), vec3(0.09, 0.122, 0.048), smoothstep(-0.2, 0.06, fine + 0.6 * (d1.a - 0.5))); col = mix(col, u * (1.0 + 0.4 * fine), town * 0.6); }
   vec2 bs = vec2(0.0); if (gDist < 9000.0 && edge > 0.0) roads(col, bump, ao, snow);
   col = col * (1.0 - snow) / max(open, 0.02) * step(0.02, open) * 1.0; 
   if (snow > 0.01) { vec3 s = layerTop(${LAYER.snow}, ${v3(LAYER_MEAN[LAYER.snow])}, 1.0 / 17.0, 1.0 / 150.0, 0.4 * snow, bs, ao); bump = mix(bump, bs, snow); bent *= 1.0 - 0.8 * snow; col += s * snow * (0.96 + 0.08 * fine); }
@@ -164,7 +192,7 @@ export function createTerrainMaterial(uniforms) {
       .replace('#include <map_fragment>', 'diffuseColor.rgb = terrainAlbedo();')
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(mat3(viewMatrix) * gN); vec3 nonPerturbedNormal = normal;')
       .replace('#include <aomap_fragment>', /* glsl */`
-        reflectedLight.indirectDiffuse *= sat(gAO); reflectedLight.directDiffuse *= mix(1.0, sat(gAO * 1.4), 0.35);
+        reflectedLight.indirectDiffuse *= sat(gAO); reflectedLight.directDiffuse *= mix(1.0, sat(gAO * 1.35), 0.5);
         { vec3 V = normalize(cameraPosition - vTerrainPos);
           if (gSnow > 0.05) { // neige : diffusion interne bleutée dans l'ombre, éclats de près
             float back = pow(sat(dot(-V, uSunDir)), 3.0); reflectedLight.indirectDiffuse += gSnow * diffuseColor.rgb * (uAmbSky * vec3(0.02, 0.045, 0.085) + uSunColor * 0.012 * back);

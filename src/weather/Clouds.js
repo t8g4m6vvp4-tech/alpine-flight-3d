@@ -21,6 +21,7 @@ export class Clouds {
     this.cirrus.align(ctx.env.wind);
     ctx.scene.add(this.volumetric.object, this.sprites.object, this.cirrus.object, this.bolt.object);
     ctx.bus.on('quality', () => this.#configure());
+    ctx.canvas.addEventListener('webglcontextrestored', () => this.volumetric.reset());
     this.#configure();
     if (this.mode === 'volumetric') await this.volumetric.compile();
   }

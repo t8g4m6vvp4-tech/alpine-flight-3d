@@ -19,7 +19,11 @@ export class Cirrus {
       void main(){
         vec3 v = vec3((position.x + projectionMatrix[2][0]) / projectionMatrix[0][0], (position.y + projectionMatrix[2][1]) / projectionMatrix[1][1], -1.0);
         vD = v * mat3(viewMatrix);
-        gl_Position = vec4(position.xy, 0.99999, 1.0);
+        #ifdef USE_REVERSED_DEPTH_BUFFER
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        #else
+          gl_Position = vec4(position.xy, 1.0, 1.0);
+        #endif
       }`,
       fragmentShader: /* glsl */`
       precision highp float;
@@ -33,12 +37,16 @@ export class Cirrus {
         highp vec3 vP = cameraPosition + d * far;
         vec2 q = vP.xz / ${MAP_SIZE.toFixed(1)};
         vec2 s = vec2(dot(q, uDir) - uShift, dot(q, vec2(-uDir.y, uDir.x)));
-        float warp = texture2D(uMap, s * vec2(0.5, 0.9)).g - 0.5;
-        float mass = texture2D(uMap, s * vec2(0.31, 0.47) + 0.37 + warp * 0.05).r;
-        vec2 f = vec2(s.x * 0.36 + warp * 0.035, s.y * 2.5 + warp * 0.06);
-        float fib = texture2D(uMap, f).r * 0.55 + texture2D(uMap, f * vec2(2.0, 2.7) + 0.13).g * 0.3 + texture2D(uMap, f * vec2(4.0, 7.3) + 0.71).r * 0.15;
-        float a = smoothstep(1.02 - uAmount * 0.75, 1.25, mass * 0.75 + fib * 0.6);
-        a *= smoothstep(0.03, 0.2, abs(d.y)) * 0.62;
+        // bancs diffus, puis fibres très allongées dont la courbure suit un champ lent : aucune arête franche
+        vec4 slow = texture2D(uMap, s * vec2(0.21, 0.34) + 0.11);
+        float curl = slow.g - 0.5, bank = texture2D(uMap, s * vec2(0.23, 0.39) + 0.37 + curl * 0.07).r * 0.6 + slow.r * 0.4;
+        float fray = texture2D(uMap, s * vec2(1.3, 2.9) + 0.29).r - 0.5;
+        vec2 f = vec2(s.x * 0.2 + fray * 0.02, s.y + curl * 0.022 + 0.012 * sin(s.x * 9.0 + curl * 3.0) + fray * 0.007);
+        float veil = texture2D(uMap, f * vec2(1.7, 1.9) + 0.53).g;
+        float fib = texture2D(uMap, f * vec2(1.0, 5.3)).r * 0.42 + texture2D(uMap, f * vec2(1.4, 13.1) + 0.13).g * 0.33 + texture2D(uMap, f * vec2(2.1, 31.7) + 0.71).r * 0.25;
+        float m = smoothstep(0.98 - uAmount * 0.75, 1.12, bank + 0.3 * veil);
+        float a = m * (0.55 + 0.45 * smoothstep(0.15, 1.05, fib + 0.25 * (m - 0.5))) * (0.55 + 0.45 * veil);
+        a *= smoothstep(0.03, 0.2, abs(d.y)) * 0.34;
         float mu = dot(d, uCloudLightDir);
         vec3 c = uCloudLightColor * (0.10 + 0.16 * pow(max(mu, 0.0), 8.0) + 0.05 * mu * mu) + uAmbSky * 0.30;
         gl_FragColor = vec4(applyAtmos(c, cameraPosition + d * min(far, 26000.0)), a);

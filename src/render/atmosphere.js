@@ -7,18 +7,21 @@
  *   vec4  atmosFog(vec3 wp)               rgb = lumière ajoutée, a = transmittance (nuages, transparents)
  *   vec3  skyColor(vec3 dir)              ciel sans disque solaire, 1 lecture de texture (dir normalisé, monde)
  *   float terrainShadow(vec3 wp)          1 = au soleil, 0 = à l'ombre d'un relief, 1 lecture ; valable dans l'air
+ *   float cloudShadow(vec3 wp)            1 = au soleil, 0 = sous un nuage dense, 1 lecture
+ *   float sunVisibility(vec3 wp)          relief × nuages : à appliquer à toute lumière DIRECTE au sol
  *   float atmosAmount(vec3 wp)            opacité moyenne du brouillard 0..1
  *
  * Éclairage d'un shader maison (mêmes unités que three) :
- *   col = albedo / PI * (uSunColor * terrainShadow(wp) * max(dot(n, uSunDir), 0.)
+ *   col = albedo / PI * (uSunColor * sunVisibility(wp) * max(dot(n, uSunDir), 0.)
  *                        + mix(uAmbGround, uAmbSky, n.y * .5 + .5));
  * uSunDir / uSunColor = astre dominant (soleil, puis lune la nuit). Direction vraie du soleil : uSkySunDir.
  * Nuages : uCloudLightDir / uCloudLightColor (lumière en altitude, non atténuée par la couverture, encore
  * chaude juste après le coucher).
- * Deux unités de texture sont consommées : uSkyLUT et uTerrainShadow (plus envMap/ombres côté three).
+ * Trois unités de texture sont consommées au plus : uSkyLUT, uTerrainShadow, uCloudMap (plus envMap/ombres côté three).
  */
 import { AdditiveBlending, ClampToEdgeWrapping, Color, DataTexture, HalfFloatType, LinearFilter, Matrix4, RGBAFormat, ShaderChunk, Vector2, Vector3, Vector4 } from 'three';
 import { DIP, LUT_H, LUT_W } from './scattering.js';
+import { CLOUD_SHADOW_PARS } from '../weather/cloudShadow.glsl.js';
 
 export function halfTexture(w, h) {
   const t = new DataTexture(new Uint16Array(w * h * 4), w, h, RGBAFormat, HalfFloatType);
@@ -56,6 +59,10 @@ export const atmos = {
   uCloudLightColor: { value: new Color(3, 2.8, 2.5) },
   uTerrainShadow: { value: noShadow },
   uTerrainShadowInfo: { value: new Vector4(1 / 40960, 2000, 0, 0) }, // 1/taille, décalage, mélange, force
+  // ombre des nuages : écrits par WeatherSystem (voir weather/cloudShadow.glsl.js), neutres par défaut
+  uCloudMap: { value: noShadow },
+  uCloudShadowA: { value: new Vector4(0, 0, 1, 0) },
+  uCloudShadowB: { value: new Vector4(1, 1, 2000, 3000) },
   uPlaneShadow: { value: new Matrix4() },           // monde → plan de l'avion (ombre analytique du mode éco)
   uPlaneShadowSize: { value: new Vector4(1, 1, 0, 0) }, // demi-envergure, demi-longueur, force, flou/m
 };
@@ -91,6 +98,8 @@ float terrainShadow(vec3 wp){
   v = v * v * (3.0 - 2.0 * v);
   return mix(1.0, mix(v.x, v.y, uTerrainShadowInfo.z), uTerrainShadowInfo.w);
 }
+${CLOUD_SHADOW_PARS}
+float sunVisibility(vec3 wp){ return terrainShadow(wp) * cloudShadow(wp); }
 float atmosLayer(vec3 d, float dist, float density, float falloff, float base){
   float k = falloff * d.y;
   float h = exp(-max(cameraPosition.y - base, -250.0) * falloff);
@@ -151,7 +160,7 @@ const LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin
   .replace('getDirectionalLightInfo( directionalLight, directLight );',
     `getDirectionalLightInfo( directionalLight, directLight );
     #if UNROLLED_LOOP_INDEX == 0
-    directLight.color *= terrainShadow(vAtmosPos);
+    directLight.color *= sunVisibility(vAtmosPos);
     #ifndef USE_SHADOWMAP
     directLight.color *= planeShadow(vAtmosPos);
     #endif
@@ -162,7 +171,8 @@ const LIGHTS_MAPS = ShaderChunk.lights_fragment_maps.replace('irradiance += getI
 const LIGHT_HELPERS = /* glsl */`
 float atmosShadowFade(vec3 c){
   vec2 e = abs(c.xy - 0.5) * 2.0;
-  return smoothstep(0.82, 0.98, max(e.x, e.y));
+  // hors de la tranche de profondeur : éclairé (en profondeur inversée, three ne teste pas le plan lointain)
+  return c.z < 0.002 || c.z > 0.998 ? 1.0 : smoothstep(0.82, 0.98, max(e.x, e.y));
 }
 `;
 
@@ -203,7 +213,7 @@ export function patchMaterial(mat) {
             : 'gl_FragColor.rgb = applyAtmos(gl_FragColor.rgb, vAtmosPos);'));
     }
   };
-  mat.customProgramCacheKey = () => prevKey + '|atmos2' + (additive ? 'a' : '');
+  mat.customProgramCacheKey = () => prevKey + '|atmos3' + (additive ? 'a' : '');
   mat.needsUpdate = true;
   return mat;
 }

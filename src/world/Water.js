@@ -7,7 +7,7 @@ import { atmos } from '../render/atmosphere.js';
 import { buildFalls, buildWaterGeometry, waveTexture } from './water/geometry.js';
 import { FALL_FRAGMENT, FALL_VERTEX, SPRAY_FRAGMENT, SPRAY_VERTEX, WATER_FRAGMENT, WATER_VERTEX } from './water/shaders.js';
 
-const STEPS = { eco: 0, balanced: 9, high: 14, ultra: 26 };
+const STEPS = { eco: 6, balanced: 11, high: 17, ultra: 28 };
 
 export class Water {
   constructor(ctx) { this.ctx = ctx; this.meshes = []; }
@@ -19,11 +19,11 @@ export class Water {
     const shared = { uWaves: { value: this.waves }, uWind: this.wind };
     const mat = (vertexShader, fragmentShader, uniforms, extra) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...atmos, ...shared, ...uniforms }, transparent: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, ...extra });
     const add = (g, m, order) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; o.matrixAutoUpdate = false; ctx.scene.add(o); this.meshes.push(o); return o; };
-    this.surface = add(buildWaterGeometry(ctx.world.meta), mat(WATER_VERTEX, WATER_FRAGMENT, { ...T.heightUniforms, uSplat: { value: T.maps.splat }, uSteps: this.steps }, { depthWrite: true }), -5); this.surface.name = 'eau';
+    this.surface = add(buildWaterGeometry(ctx.world.meta), mat(WATER_VERTEX, WATER_FRAGMENT, { ...T.heightUniforms, uSplat: { value: T.maps.splat }, uSteps: this.steps }, { depthWrite: true }), -1000); this.surface.name = 'eau';
     onProgress(0.6); await new Promise((r) => setTimeout(r, 0));
     const f = buildFalls(ctx.world);
-    this.falls = add(f.sheet, mat(FALL_VERTEX, FALL_FRAGMENT, {}, { depthWrite: false }), -4); this.falls.name = 'cascades';
-    this.spray = add(f.spray, mat(SPRAY_VERTEX, SPRAY_FRAGMENT, {}, { depthWrite: false }), 6); this.spray.name = 'embruns';
+    this.falls = add(f.sheet, mat(FALL_VERTEX, FALL_FRAGMENT, {}, { depthWrite: false }), -999); this.falls.name = 'cascades';
+    this.spray = add(f.spray, mat(SPRAY_VERTEX, SPRAY_FRAGMENT, {}, { depthWrite: false }), -998); this.spray.name = 'embruns';
     this.applyQuality(ctx.quality); this._off = ctx.bus.on('quality', (q) => this.applyQuality(q)); onProgress(1);
   }
   applyQuality(q) { this.steps.value = STEPS[q.id] ?? 9; }

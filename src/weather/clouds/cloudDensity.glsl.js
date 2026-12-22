@@ -1,4 +1,4 @@
-import { MAP_SIZE, BASE_TILE, DETAIL_TILE, VOL_RES } from '../CloudField.js';
+import { MAP_SIZE, BASE_TILE, LUMP_TILE, DETAIL_TILE, SHAPE, VOL_RES } from '../CloudField.js';
 
 const f = (x) => x.toFixed(4);
 
@@ -23,7 +23,8 @@ float cloudCoverage(vec3 p, out float h){
   float st = 0.78 + 0.22 * m.g;
   float cb = 0.3 + 0.7 * smoothstep(0.5, 0.95, m.r) * (0.7 + 0.3 * m.g);
   float ht = mix(mix(cu, st, uShape.x), cb, uShape.y);
-  return min(c * 2.4, 1.0) * smoothstep(0.0, 0.07, h) * (1.0 - smoothstep(ht * mix(0.45, 0.72, uShape.x), ht, h)) * 1.16;
+  float full = min(uShape.x * 4.0 + uShape.y, 1.0);
+  return min(c * mix(1.6, 2.4, full), 1.0) * smoothstep(0.0, 0.07, h) * (1.0 - smoothstep(ht * mix(0.45, 0.72, uShape.x), ht, h)) * mix(${f(SHAPE.gainCu)}, ${f(SHAPE.gain)}, full);
 }
 vec3 cloudSpace(vec3 p){ return vec3(p.x - uDrift.x, p.y + uShape.w, p.z - uDrift.y); }
 
@@ -31,8 +32,12 @@ vec3 cloudSpace(vec3 p){ return vec3(p.x - uDrift.x, p.y + uShape.w, p.z - uDrif
 float cloudMargin(vec3 p, float k, float lod){ return textureLod(uVolume, cloudSpace(p) / ${f(BASE_TILE)}, lod).r + k - 1.0; }
 /** Densité finale : la marge est creusée par le bruit fin avant d'être durcie. */
 float cloudErode(vec3 p, float m, float lod){
-  return sat1((m - 0.36 * textureLod(uVolume, cloudSpace(p) / ${f(DETAIL_TILE)}, lod).g) / 0.24);
+  if (m > ${f(SHAPE.lump + SHAPE.wisp + SHAPE.soft)}) return 1.0;               // cœur plein : aucune lecture
+  vec3 q = cloudSpace(p);
+  return sat1((m - ${f(SHAPE.lump)} * textureLod(uVolume, q / ${f(LUMP_TILE)}, max(lod - 1.6, 0.0)).g - ${f(SHAPE.wisp)} * textureLod(uVolume, q / ${f(DETAIL_TILE)}, lod).g) / ${f(SHAPE.soft)});
 }
+/** Densité sans effilochures, pour l'ombre propre : modelé des bourgeons. */
+float cloudLumps(vec3 p, float m){ return sat1((m - ${f(SHAPE.wisp / 2)} - ${f(SHAPE.lump)} * textureLod(uVolume, cloudSpace(p) / ${f(LUMP_TILE)}, 0.5).g) / ${f(SHAPE.soft + 0.05)}); }
 const float BASE_TEXEL = ${f(BASE_TILE / VOL_RES)};
 const float DETAIL_TEXEL = ${f(DETAIL_TILE / VOL_RES)};
 `;

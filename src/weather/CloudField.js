@@ -3,7 +3,10 @@ import { cloudVolume, weatherMap, runSliced } from './noise.js';
 /** Période horizontale de la carte météo (m) ; les tuiles 3D en sont des sous-multiples entiers. */
 export const MAP_SIZE = 36864;
 export const BASE_TILE = MAP_SIZE / 11;
-export const DETAIL_TILE = MAP_SIZE / 53;
+export const LUMP_TILE = MAP_SIZE / 23;    // choux-fleurs
+export const DETAIL_TILE = MAP_SIZE / 71;  // effilochures
+/** Marge maximale, creusement par les choux-fleurs et les effilochures, durcissement du bord : partagés avec le GLSL. */
+export const SHAPE = { gain: 1.22, gainCu: 1.04,  lump: 0.34, wisp: 0.17, soft: 0.2 };
 export const MAP_RES = 512;
 export const VOL_RES = 64;
 
@@ -80,11 +83,13 @@ export class CloudField {
     if (c <= 0) return 0;
     const ht = this.topFraction(c, r, this.mapAt(x, z, 1));
     const p = sstep(0, 0.07, h) * (1 - sstep(ht * mix(0.45, 0.72, this.type), ht, h));
-    const k = Math.min(1, c * 2.4) * p * 1.16;
+    const full = Math.min(1, this.type * 4 + this.tower); // cumulus isolés : plus découpés que les couches
+    const k = Math.min(1, c * mix(1.6, 2.4, full)) * p * mix(SHAPE.gainCu, SHAPE.gain, full);
     if (k <= 0) return 0;
     const X = x - this.ox, Y = y + this.oy, Z = z - this.oz;
     const d = this.#vol(X / BASE_TILE, Y / BASE_TILE, Z / BASE_TILE, 0) + k - 1;
     if (d <= 0) return 0;
-    return sat((d - 0.36 * (detail ? this.#vol(X / DETAIL_TILE, Y / DETAIL_TILE, Z / DETAIL_TILE, 1) : 0.5)) / 0.24);
+    if (d > SHAPE.lump + SHAPE.wisp + SHAPE.soft) return 1;
+    return sat((d - SHAPE.lump * this.#vol(X / LUMP_TILE, Y / LUMP_TILE, Z / LUMP_TILE, 1) - SHAPE.wisp * (detail ? this.#vol(X / DETAIL_TILE, Y / DETAIL_TILE, Z / DETAIL_TILE, 1) : 0.5)) / SHAPE.soft);
   }
 }

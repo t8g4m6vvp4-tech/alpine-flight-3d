@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><title>Banc d'essai — végétation</title>
+<style>body{margin:0;background:#111;color:#ddd;font:12px system-ui}#g{display:grid;gap:2px}figure{margin:0;position:relative}figcaption{position:absolute;left:4px;top:2px;text-shadow:0 0 3px #000}canvas{display:block;width:100%}</style>
+<div id="g"></div>
+<script type="module">
+/* &atlas=1 &gold=1
+   ?views=x,y,z,cap,site;…  (y préfixé de + : hauteur sol)  &time=9.5 &quality=high &w=640 &h=360 &cols=2 &wire=1 &check=1 */
+import * as THREE from 'three';
+import { atmos, patchScene } from '../src/render/atmosphere.js';
+import { WorldData } from '../src/world/WorldData.js';
+import { TerrainRenderer } from '../src/world/TerrainRenderer.js';
+import { Vegetation } from '../src/world/Vegetation.js';
+import { Water } from '../src/world/Water.js';
+import { Lighting } from '../src/render/Lighting.js';
+import { Sky } from '../src/render/Sky.js';
+import { QUALITY } from '../src/core/Quality.js';
+import { EventBus } from '../src/core/EventBus.js';
+const P = new URLSearchParams(location.search), W = +(P.get('w') || 640), H = +(P.get('h') || 360), cols = +(P.get('cols') || 2);
+try {
+  const cv = document.createElement('canvas'), renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, preserveDrawingBuffer: true });
+  renderer.setSize(W, H, false); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
+  const world = await WorldData.load((n) => fetch('/world/' + n)), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(+(P.get('fov') || 55), W / H, 0.6, 90000), V3 = THREE.Vector3;
+  const ctx = { renderer, scene, camera, canvas: cv, bus: new EventBus(), settings: { get: () => false, onChange: () => () => {} }, quality: QUALITY[P.get('quality') || 'high'], world, atmos, systems: {}, size: { w: W, h: H, dpr: 1 }, playing: true, paused: false, aircraft: null, time: 0,
+    env: { timeOfDay: +(P.get('time') || 9.5), dayLength: 0, sunDir: new V3(0.4, 0.6, 0.3).normalize(), moonDir: new V3(0, 1, 0), sunColor: new THREE.Color(1, 1, 1), sunIntensity: 3, ambientSky: new THREE.Color(), ambientGround: new THREE.Color(), night: 0, fogColor: new THREE.Color(), sunScatter: new THREE.Color(), cloudBase: 2600, cloudTop: 3400, cloudCover: 0.2, rain: 0, wetness: +(P.get('wet') || 0), snowfall: 0, lightning: 0, wind: new V3(2, 0, 1) } };
+  const T = {}; for (const [n, C] of [['lighting', Lighting], ['sky', Sky], ['terrain', TerrainRenderer], ['water', Water], ['vegetation', Vegetation]]) { if (P.get('no')?.includes(n)) continue; const t = performance.now(), s = new C(ctx); ctx.systems[n] = s; await s.init?.(() => {}); T[n] = Math.round(performance.now() - t); }
+  ctx.systems.vegetation?.setGold(+(P.get('gold') || 0)); patchScene(scene); if (P.get('wire')) ctx.systems.terrain.material.wireframe = true;
+  const g = document.getElementById('g'); g.style.gridTemplateColumns = `repeat(${cols},1fr)`; const stats = [];
+  atmos.uTime.value = 37;
+  for (const v of (P.get('views') || '-9000,+500,9000,40,-8').split(';')) {
+    const [x, y, z, hd, pt] = v.split(','), X = +x, Z = +z, base = Math.max(world.heightAt(X, Z), world.waterHeightAt(X, Z));
+    camera.position.set(X, /^[ +]/.test(y) ? base + +y.slice(1) : +y, Z); camera.rotation.set(+pt * Math.PI / 180, -hd * Math.PI / 180, 0, 'YXZ'); camera.updateMatrixWorld();
+    ctx.systems.vegetation?.update(0.016); for (let i = 0; i < 40; i++) ctx.systems.lighting?.update(1); // l'ombre des reliefs est calculée par tranches
+    for (const k in ctx.systems) ctx.systems[k].update?.(0.016);
+    renderer.info.reset(); renderer.render(scene, camera); const i = renderer.info.render; { const F = ctx.systems.vegetation?.forest, t = F && [F.nNear, F.nMid, F.nChunks, F.nCast, ctx.systems.vegetation.grass.count]; stats.push([i.calls, i.triangles, t && [...t, F.nNear * 672 + F.nMid * 116 + F.nChunks * 64 + F.nCast * 2 + t[4] * 440]]); }
+    const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(cv, 0, 0); const f = document.createElement('figure'), l = document.createElement('figcaption'); l.textContent = v; f.append(c, l); g.append(f);
+  }
+  window.__stats = { stats, T };
+  if (P.get('atlas')) { // atlas d'imposteurs et feuillages
+    const { FullscreenQuad, BLIT_VERT } = await import('../src/render/FullscreenQuad.js'), V = ctx.systems.vegetation, q = new FullscreenQuad();
+    for (const t of [V.atlas.color.texture, V.atlas.normal.texture, V.leaf]) { renderer.setSize(1536, 1344, false); q.render(renderer, new THREE.ShaderMaterial({ vertexShader: BLIT_VERT, fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ vec4 c = texture2D(t, vUv); gl_FragColor = vec4(mix(vec3(0.45, 0.2, 0.45), c.rgb / max(c.a, 0.05), c.a), 1.0); }', uniforms: { t: { value: t } }, depthTest: false }), null);
+      const c = document.createElement('canvas'); c.width = 1536; c.height = 1344; c.getContext('2d').drawImage(cv, 0, 0); c.style.width = '100%'; g.append(c); }
+  }
+  window.__ready = true;
+} catch (e) { console.error(e); window.__error = String(e.stack || e); }
+</script></html>

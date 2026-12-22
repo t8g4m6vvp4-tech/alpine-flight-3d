@@ -42,7 +42,7 @@ export class VolumetricClouds {
     this.march = pass(MARCH_FRAG, {
       ...atmos, ...ray, uMap: { value: mapTexture }, uVolume: { value: vol }, uBlue: { value: blue }, uDepth: { value: null },
       uLayer: { value: new THREE.Vector4() }, uShape: { value: new THREE.Vector4() }, uDrift: { value: new THREE.Vector2() },
-      uFrame: { value: 0 }, uMaxDist: { value: 42000 }, uPixel: { value: 0.003 }, uBolt: { value: new THREE.Vector4() }, uGain: { value: new THREE.Vector2(0.2, 0.31) },
+      uFrame: { value: 0 }, uMaxDist: { value: 42000 }, uPixel: { value: 0.003 }, uBolt: { value: new THREE.Vector4() }, uGain: { value: new THREE.Vector2(0.185, 0.37) },
     }, { STEPS: 40, LIGHT_STEPS: 4 });
     this.temporal = pass(TEMPORAL_FRAG, {
       ...ray, uCurrent: { value: null }, uMeta: { value: null }, uHistory: { value: null }, uHistoryMeta: { value: null },
@@ -86,6 +86,7 @@ export class VolumetricClouds {
   }
 
   setEnabled(on) { this.enabled = on && this.supported; this.object.visible = this.enabled; if (!on) this.valid = false; }
+  /** Historique à oublier : téléportation ou contexte graphique restauré. */
   reset() { this.valid = false; }
 
   /** Compile les trois passes hors vol. */

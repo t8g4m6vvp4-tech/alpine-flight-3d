@@ -43,10 +43,6 @@ export class WeatherSystem {
     env.cirrus = PARAMS.clear.cirrus;
     env.freezingLevel = PARAMS.clear.freeze;
     env.turbulenceAt = () => 0;
-    // Uniforms d'ombre créés avant la compilation des matériaux (voir cloudShadow.glsl.js).
-    atmos.uCloudMap = { value: null };
-    atmos.uCloudShadowA = { value: new THREE.Vector4(0, 0, 1 / MAP_SIZE, 0) };
-    atmos.uCloudShadowB = { value: new THREE.Vector4(1, 1, 2000, 3000) };
   }
 
   async init(onProgress) {
@@ -109,7 +105,7 @@ export class WeatherSystem {
     env.cloudBase = c.base; env.cloudTop = c.top; env.cloudCover = sat(f.cover);
     env.cirrus = c.cirrus; env.freezingLevel = c.freeze;
     const A = atmos.uCloudShadowA.value, B = atmos.uCloudShadowB.value;
-    A.set(f.ox, f.oz, 1 / MAP_SIZE, 0.78 * sstep(0.02, 0.16, env.sunDir.y) + 0.1);
+    A.set(f.ox, f.oz, 1 / MAP_SIZE, 0.68 * sstep(0.02, 0.16, atmos.uSunDir.value.y));
     B.set(1 - f.cover, 1 / f.soft, f.base, f.top);
   }
 

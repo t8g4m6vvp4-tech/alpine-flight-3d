@@ -19,7 +19,7 @@ export class Game {
     this.onProgress = onProgress || (() => {});
     const settings = new Settings();
     const renderer = new THREE.WebGLRenderer({
-      canvas, antialias: false, alpha: false, stencil: false,
+      canvas, antialias: false, alpha: false, stencil: false, reversedDepthBuffer: true,
       powerPreference: 'high-performance', preserveDrawingBuffer: !!debug.capture,
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;

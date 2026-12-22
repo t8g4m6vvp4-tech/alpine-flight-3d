@@ -49,7 +49,7 @@ export class Lighting {
       ctx.bus.on('quality', (q) => { this.applyQuality(q); this.envMap.setSize(q.envMapSize); }),
     ];
     // Les cibles GPU perdent leur contenu avec le contexte ; les tables CPU, elles, sont intactes.
-    this._restored = () => { atmos.uSkyLUT.value.needsUpdate = true; this.relief.tex.needsUpdate = true; this.envMap.renderAll(); };
+    this._restored = () => { atmos.uSkyLUT.value.needsUpdate = true; this.relief.tex.needsUpdate = true; this.envMap.renderAll(); this.sun.shadow.needsUpdate = true; };
     ctx.canvas.addEventListener('webglcontextrestored', this._restored);
     onProgress(1);
   }
@@ -90,14 +90,14 @@ export class Lighting {
     const fogO = thick * (1 - Math.exp(-fogTau * 0.45));
     const cloudO = smooth(0.5, 0.97, cover) * (1 - above);
     const o = env.overcast = 1 - (1 - cloudO) * (1 - fogO * 0.92);
-    const dim = lerp(1, 0.29, cloudO) * (1 - 0.42 * storm * (1 - above)) * lerp(1, 0.75, fogO);
+    const dim = lerp(1, lerp(0.36, 0.62, thick), cloudO) * (1 - 0.42 * storm * (1 - above)) * lerp(1, 0.94, fogO);
 
     // --- astre dominant ---
     const S = sky.sunLight(sy, Math.max(altKm, 2.2), sky.sunRgb);
     const direct = (1 - 0.94 * cloudO) * (1 - 0.88 * fogO) * (1 - 0.12 * Math.min(1, cover / 0.5) * (1 - above));
     const useMoon = elev < -2.2 && lum(S) < 0.004;
     const L = useMoon ? env.moonDir : env.sunDir, I = atmos.uSunColor.value;
-    if (useMoon) { const k = 0.95 * moonUp * smooth(2.5, 8, -elev) * direct; I.setRGB(0.52 * k, 0.7 * k, k); }
+    if (useMoon) { const k = 1.35 * moonUp * smooth(2.5, 8, -elev) * direct; I.setRGB(0.52 * k, 0.7 * k, k); }
     else I.setRGB(S[0] * direct, S[1] * direct, S[2] * direct);
     atmos.uSunDir.value.copy(L);
     env.sunIntensity = Math.max(I.r, I.g, I.b);
@@ -109,7 +109,7 @@ export class Lighting {
     else { const k = 0.5 * moonUp * smooth(4.5, 9, -elev); C.setRGB(0.52 * k, 0.7 * k, k); atmos.uCloudLightDir.value.copy(env.moonDir); }
 
     this._sky(env, altKm, o, dim, 1 - smooth(-8.5, -0.5, elev), moonUp, sy, jump);
-    this._ambient(env, storm, 1 + 0.7 * smooth(1, -4, elev) * (1 - night));
+    this._ambient(env, storm, elev, night);
     this._fog(env, fogD, falloff, thick, o, base, night);
 
     atmos.uWetness.value = env.wetness || 0; atmos.uNight.value = night;
@@ -117,7 +117,7 @@ export class Lighting {
     atmos.uTerrainShadowInfo.value.z = this.relief.mix;
     this._shadow(L);
     this._environment(env, L, jump);
-    env.exposure = 0.98 + 0.27 * (1 - smooth(-3, 12, elev)) + 0.35 * night - 0.06 * smooth(3000, 7000, camY) + 0.22 * o;
+    env.exposure = 1.04 + 0.27 * (1 - smooth(-3, 12, elev)) + 0.35 * night - 0.06 * smooth(3000, 7000, camY) + 0.22 * o;
     ctx.renderer.toneMappingExposure = env.exposure;
   }
 
@@ -143,12 +143,13 @@ export class Lighting {
     su.uSkyMie.value.setRGB(sky.mieTint[0], sky.mieTint[1], sky.mieTint[2]);
   }
 
-  _ambient(env, storm, dusk) {
+  _ambient(env, storm, elev, night) {
     const A = this.sky.ambSky, I = atmos.uSunColor.value, y = Math.max(0, atmos.uSunDir.value.y);
-    const f = (env.lightning || 0) * (0.35 + 0.65 * Math.max(storm, atmos.uNight.value * 0.4));
+    // la nuit, l'œil (l'exposition) est ouvert : l'éclair ne doit être qu'une lueur bleutée
+    const f = (env.lightning || 0) * (0.35 + 0.65 * storm) * lerp(1, 0.16, night);
     atmos.uFlash.value.setRGB(0.42 * f, 0.5 * f, 0.72 * f);
     // versants opposés éclairés : un peu de lumière chaude revient dans les ombres
-    const b = 0.075 * (0.25 + 0.75 * y), m = 0.12 * lum(A), a = 1.08 * dusk;
+    const b = 0.075 * (0.25 + 0.75 * y), m = 0.12 * lum(A), a = 1.2 + 1.3 * smooth(9, 0, elev) * (1 - 0.35 * night) + 3.6 * smooth(1, -3.5, elev) * (1 - night);
     const sky = env.ambientSky.setRGB(A[0] * a + m + I.r * b + 1.5 * f, A[1] * a + m + I.g * b + 1.8 * f, A[2] * a * 0.91 + m + I.b * b + 2.4 * f);
     env.ambientGround.setRGB(0.17 * (sky.r + I.r * y) , 0.165 * (sky.g + I.g * y), 0.125 * (sky.b + I.b * y));
     atmos.uAmbSky.value.copy(sky); atmos.uAmbGround.value.copy(env.ambientGround);

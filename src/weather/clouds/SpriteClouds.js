@@ -129,10 +129,11 @@ export class SpriteClouds {
     if (lod <= 0) return;
     // Échantillonne le champ à l'instant du semis.
     const r = f.mapAt(x + f.ox - this.sowX, z + f.oz - this.sowZ, 0), c = sat((r - 1 + f.cover) / f.soft);
-    if (c < 0.06) return;
+    const full = Math.min(1, f.type * 4 + f.tower);           // mêmes cumulus découpés que le champ de densité
+    if (c < 0.06 + 0.1 * (1 - full)) return;
     const g = f.mapAt(x + f.ox - this.sowX, z + f.oz - this.sowZ, 1), thick = f.top - f.base;
     const depth = f.topFraction(c, r, g) * thick * 0.92;
-    const size = S * (0.72 + 0.4 * c) * (0.85 + 0.3 * jx);
+    const size = S * (0.72 + 0.4 * c) * (0.85 + 0.3 * jx) * (0.8 + 0.2 * full);
     const levels = Math.min(far ? 3 : 4, 1 + Math.floor(depth / (size * 0.75)));
     const L = this.ctx.atmos.uCloudLightDir?.value ?? this.ctx.env.sunDir;
     for (let k = 0; k < levels && this.n < MAX; k++) {

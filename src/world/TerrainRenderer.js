@@ -38,7 +38,7 @@ export class TerrainRenderer {
     scene.add(mesh);
     this.applyQuality(quality);
     this._off = ctx.bus.on('quality', (q) => this.applyQuality(q));
-    this._restored = () => this.layers.paint(); ctx.canvas.addEventListener('webglcontextrestored', this._restored);
+    this._restored = () => { this.painting = this.layers.paint(); }; ctx.canvas.addEventListener('webglcontextrestored', this._restored);
     this.update(0); onProgress(1);
   }
 

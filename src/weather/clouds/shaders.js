@@ -11,9 +11,10 @@ const DEPTH_PARS = /* glsl */`
 uniform vec4 uDepthParams;   // proche, loin, profondeur inversée
 uniform vec2 uUvScale;       // fraction utile des cibles (résolution dynamique)
 float sceneDistance(sampler2D tex, vec2 uv, float rayLength){
-  float d = texture(tex, uv * uUvScale).r;
-  if (uDepthParams.z > 0.5) d = 1.0 - d;
-  return d >= 1.0 ? 1e6 : uDepthParams.x * uDepthParams.y / (uDepthParams.y - (uDepthParams.y - uDepthParams.x) * d) * rayLength;
+  float d = texture(tex, uv * uUvScale).r, n = uDepthParams.x, f = uDepthParams.y;
+  // profondeur inversée : formule directe, « 1 - d » perdrait toute la précision du lointain
+  if (uDepthParams.z > 0.5) return d <= 0.0 ? 1e6 : n * f / (n + d * (f - n)) * rayLength;
+  return d >= 1.0 ? 1e6 : n * f / (f - (f - n) * d) * rayLength;
 }
 `;
 
@@ -49,14 +50,15 @@ float sunDepth(vec3 p, float jitter){
   for (int i = 0; i < LIGHT_STEPS; i++) {
     vec3 q = p + uCloudLightDir * (t + len * (0.15 + 0.7 * jitter));
     float k = cloudCoverage(q, h);
-    last = k > 0.0 ? sat1((cloudMargin(q, k, float(i) * 0.8) - 0.10) / 0.45) : 0.0;
+    last = 0.0;
+    if (k > 0.0) { float m = cloudMargin(q, k, float(i) * 0.8); last = m <= 0.0 ? 0.0 : i < 2 ? cloudLumps(q, m) : sat1((m - 0.12) / 0.45); }
     tau += last * len;
     t += len; len *= 2.1;
   }
   // Reste de la traversée jusqu'au sommet, estimé : les couches épaisses ont une base sombre.
   float rest = max(uLayer.y - p.y - t * uCloudLightDir.y, 0.0) / max(uCloudLightDir.y, 0.15);
   float mean = mix(tau / t, last, 0.3);
-  return (tau + mean * min(rest, 400.0 + 3500.0 * uCloudLightDir.y) * 0.3) * uShape.z;
+  return (tau + mean * min(rest, 400.0 + 3500.0 * uCloudLightDir.y) * mix(0.1, 0.3, max(uShape.x, uShape.y))) * uShape.z;
 }
 
 void main(){
@@ -83,15 +85,16 @@ void main(){
 
   float mu = dot(rd, uCloudLightDir);
   // Phase double HG, trois ordres de diffusion approchés (atténuation et anisotropie réduites).
-  vec3 ph = vec3(mix(hg(mu, 0.78), hg(mu, -0.22), 0.5), mix(hg(mu, 0.39), hg(mu, -0.11), 0.5), 1.0) * vec3(1.0, 0.6, 0.38);
-  ph.x = min(ph.x, 5.0);
+  vec3 ph = vec3(mix(hg(mu, 0.78), hg(mu, -0.22), 0.5), mix(hg(mu, 0.39), hg(mu, -0.11), 0.5), 1.0) * vec3(1.0, 0.62, 0.5);
+  ph.x = min(ph.x, 2.6);
   vec3 sun = uCloudLightColor * uGain.x, sky = uAmbSky * uGain.y, gnd = (uAmbGround * 0.8 + uAmbSky * 0.32) * uGain.y;
 
   // La lumière maintes fois diffusée perd de sa saturation.
   vec3 sunSoft = mix(sun, vec3(dot(sun, vec3(0.3, 0.5, 0.2))), 0.45);
 
-  float T = 1.0, wsum = 0.0, tsum = 0.0, front = t0;
+  float T = 1.0, wsum = 0.0, tsum = 0.0, front = t0, last = 0.0, step = 0.0;
   int inside = 0;                               // > 0 : pas fins, un nuage est proche
+  bool hit = false;                             // la surface a été trouvée : pas courts, croissants en profondeur
   vec3 L = vec3(0.0);
   for (int i = 0; i < STEPS; i++) {
     if (t >= t1 || T < 0.012) break;
@@ -99,23 +102,33 @@ void main(){
     bool fine = inside > 0 && i < STEPS * 7 / 8;
     vec3 p = ro + rd * t;
     float h, k = cloudCoverage(p, h), d = 0.0;
-    float foot = max(t * uPixel, ds * 0.12);
-    if (k > 0.0) d = cloudMargin(p, k, clamp(log2(foot / BASE_TEXEL), 0.0, 3.0));
-    if (d <= 0.0) { inside--; t += fine ? ds * 0.6 : ds * 1.3; continue; }
+    float foot = max(t * uPixel, step * 0.1), l1 = clamp(log2(foot / BASE_TEXEL), 0.0, 3.0), l2 = clamp(log2(foot / DETAIL_TEXEL) - 0.6, 0.0, 5.0);
+    if (k > 0.0) d = cloudMargin(p, k, l1);
+    if (d <= 0.0) { inside--; hit = false; last = fine ? ds * 0.5 : ds * 1.3; t += last; continue; }
     if (!fine && inside <= 0 && i < STEPS * 3 / 4) {   // première rencontre : revient en arrière puis affine
-      inside = 3; t = max(t - ds * 0.85, front); continue;
+      inside = 3; t = max(t - ds * 0.85, front); last = 0.0; continue;
     }
     inside = 3;
-    if (fine) ds *= 0.36;
-    d = cloudErode(p, d, clamp(log2(foot / DETAIL_TEXEL), 0.0, 5.0));
+    d = cloudErode(p, d, l2);
+    if (d <= 0.01) { hit = false; last = fine ? ds * 0.3 : ds; t += last; front = max(front, t - last); continue; }
+    if (!hit) {                                 // dichotomie : bourgeons nets malgré des pas longs
+      float lo = max(t - last, front), hi = t;
+      for (int j = 0; j < 3 && hi - lo > 12.0; j++) {
+        float m = 0.5 * (lo + hi), hm; vec3 q = ro + rd * m; float km = cloudCoverage(q, hm), dm = km > 0.0 ? cloudMargin(q, km, l1) : 0.0;
+        if (dm > 0.0) dm = cloudErode(q, dm, l2);
+        if (dm > 0.01) { hi = m; d = dm; h = hm; } else lo = m;
+      }
+      t = hi; p = ro + rd * t; hit = true; step = max(22.0, foot);
+    }
+    ds = step; step = min(step * 1.6, growth * (t + A) * 0.6 + 60.0); last = ds;
     d *= 1.0 - smoothstep(0.72, 1.0, t / uMaxDist);
     front = t + ds * 0.5;
     if (d > 0.002) {
-      float ext = d * uShape.z, seg = min(ds, t1 - t + ds * 0.5);
+      float ext = d * uShape.z, seg = min(ds, t1 - t);
       float tau = sunDepth(p, fract(jitter * 7.0 + float(i) * 0.382));
-      vec3 beer = vec3(exp(-tau), exp(-tau * 0.35), exp(-tau * 0.11));
+      vec3 beer = vec3(exp(-tau), exp(-tau * 0.3), exp(-tau * 0.075));
       float powder = 1.0 - 0.8 * exp(-ext * 220.0 - tau * 2.0) * (0.5 - 0.5 * mu);
-      float open = mix(0.35, 1.0, smoothstep(0.0, 0.85, h)) * (1.0 - 0.45 * d * (1.0 - h));
+      float open = mix(mix(0.72, 0.4, max(uShape.x, uShape.y)), 1.0, smoothstep(0.0, 0.8, h)) * (1.0 - 0.3 * d * (1.0 - h));
       float ts = terrainShadow(p);
       vec3 e = beer * ph * vec3(ts, 0.4 + 0.6 * ts, 0.7 + 0.3 * ts) * powder;
       vec3 S = sun * e.x + mix(sun, sunSoft, 0.5) * e.y + sunSoft * e.z + mix(gnd, sky, smoothstep(0.0, 0.7, h)) * open;
